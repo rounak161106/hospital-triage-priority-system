@@ -116,7 +116,7 @@ body {
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    transition: opacity 0.15s ease;
+    transition: all 0.15s ease;
 }
 
 .btn:hover:not(:disabled) {
@@ -153,6 +153,11 @@ body {
     color: #C8A45D;
 }
 
+.btn-treat:hover:not(:disabled) {
+    background: #C8A45D;
+    color: #141413;
+}
+
 .btn-undo {
     background: #1E1D1B;
     border-color: #2E2C29;
@@ -162,6 +167,17 @@ body {
 .btn-undo:hover {
     color: #F0EDE6;
     border-color: #8C8880;
+}
+
+.btn-reset {
+    background: #1E1D1B;
+    border-color: #2E2C29;
+    color: #8C8880;
+}
+
+.btn-reset:hover {
+    color: #C8A45D;
+    border-color: #C8A45D;
 }
 
 /* 4. Table */

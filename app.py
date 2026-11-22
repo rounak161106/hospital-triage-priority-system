@@ -15,6 +15,21 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+def seed_demo_data():
+    """Populates realistic clinical patients demonstrating all priority & tie-break cases."""
+    demo = [
+        ("Robert Davis", "Severe Chest Pain & Diaphoresis", 1),
+        ("Sarah Connor", "Deep Arterial Laceration", 2),
+        ("Michael Brown", "High Fever & Acute Migraine", 2),
+        ("Emily Clark", "Closed Ankle Fracture", 3),
+        ("David Wilson", "Seasonal Flu & Mild Cough", 3),
+    ]
+    with get_db() as conn:
+        conn.execute("DELETE FROM patients")
+        conn.executemany("INSERT INTO patients (name, symptom, priority) VALUES (?, ?, ?)", demo)
+    load_heap()
+    undo_stack.stack.clear()
+
 def init_db():
     with get_db() as conn:
         conn.execute("""
@@ -25,6 +40,11 @@ def init_db():
                 priority INTEGER NOT NULL
             )
         """)
+        count = conn.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+        if count == 0:
+            seed_demo_data()
+        else:
+            load_heap()
 
 def load_heap():
     heap.heap.clear()
@@ -34,7 +54,6 @@ def load_heap():
             heap.insert(dict(row))
 
 init_db()
-load_heap()
 
 @app.route("/")
 def index():
@@ -84,6 +103,12 @@ def undo():
         conn.execute("DELETE FROM patients WHERE id = ?", (patient["id"],))
         conn.commit()
         conn.close()
+    return redirect("/")
+
+@app.route("/reset", methods=["POST"])
+def reset():
+    # Reset database and memory to original 5 demo patients
+    seed_demo_data()
     return redirect("/")
 
 if __name__ == "__main__":
