@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency Patient Queue</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- 1. Header: Title + 2-line subtitle -->
+        <header class="header">
+            <h1>Emergency Patient Queue</h1>
+            <p class="subtitle">Hospital Triage Priority System</p>
+            <p class="subtext">CS Data Structures Project · Min-Heap &amp; Undo Stack</p>
+        </header>
+
+        <!-- 2. Add Patient Form -->
+        <div class="card">
+            <h2>Add Patient</h2>
+            <form action="/add" method="POST" class="add-form">
+                <div class="form-row">
+                    <input type="text" name="name" placeholder="Patient Name" required>
+                    <input type="text" name="symptom" placeholder="Symptom (e.g., Chest Pain)" required>
+                    <select name="priority" required>
+                        <option value="1">Priority 1 - Critical</option>
+                        <option value="2">Priority 2 - Urgent</option>
+                        <option value="3" selected>Priority 3 - Normal</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">Add Patient</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 3. Action Buttons -->
+        <div class="actions-row">
+            <form action="/treat" method="POST" class="inline-form">
+                <button type="submit" class="btn btn-treat" {% if not patients %}disabled{% endif %}>
+                    Treat Next Patient (Extract Min)
+                </button>
+            </form>
+            <form action="/undo" method="POST" class="inline-form">
+                <button type="submit" class="btn btn-undo">
+                    Undo Last Add (LIFO Pop)
+                </button>
+            </form>
+        </div>
+
+        <!-- 4. Waiting Patients Table -->
+        <div class="card">
+            <div class="card-title-row">
+                <h2>Waiting Queue (Priority Order)</h2>
+                <span class="count-badge">{{ patients|length }} Waiting</span>
+            </div>
+
+            {% if patients %}
+            <table class="patient-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Priority</th>
+                        <th>Name</th>
+                        <th>Symptom</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in patients %}
+                    <tr class="{% if loop.first %}highlight-next{% endif %}">
+                        <td>
+                            {% if loop.first %}
+                            <span class="next-tag">NEXT</span>
+                            {% else %}
+                            <span class="wait-tag">#{{ loop.index }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if p.priority == 1 %}
+                            <span class="pill pill-p1">P1 Critical</span>
+                            {% elif p.priority == 2 %}
+                            <span class="pill pill-p2">P2 Urgent</span>
+                            {% else %}
+                            <span class="pill pill-p3">P3 Normal</span>
+                            {% endif %}
+                        </td>
+                        <td class="patient-name">{{ p.name }}</td>
+                        <td class="patient-symptom">{{ p.symptom }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="empty-msg">No patients currently waiting. The queue is empty.</p>
+            {% endif %}
+        </div>
+
+        <!-- 5. Raw MinHeap Array Box (Viva Demonstration) -->
+        <div class="card raw-heap-box">
+            <h3>Raw MinHeap Array Inspection (Viva Demo)</h3>
+            <p class="heap-hint">Shows current binary heap array layout in memory. Parent = <code>(i - 1) // 2</code>, Left = <code>2i + 1</code>, Right = <code>2i + 2</code>.</p>
+            <div class="heap-array">
+                {% if raw_heap %}
+                    {% for p in raw_heap %}
+                    <span class="heap-node">
+                        <span class="heap-idx">[{{ loop.index0 }}]</span>
+                        <strong>{{ p.name }}</strong> (P{{ p.priority }})
+                    </span>
+                    {% endfor %}
+                {% else %}
+                    <span class="empty-array">[ ] Array is empty</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</body>
+</html>
