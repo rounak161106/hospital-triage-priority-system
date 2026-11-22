@@ -13,11 +13,18 @@ class MinHeap:
     def _swap(self, i, j):
         self.heap[i], self.heap[j] = self.heap[j], self.heap[i]
 
+    def _is_higher_priority(self, a, b):
+        # 1. Primary Rule: Lower number = Higher priority (1 Critical > 2 Urgent > 3 Normal)
+        # 2. Secondary Rule (Tie-Breaker): Smaller ID = Earlier arrival (First-Come, First-Served)
+        if a["priority"] != b["priority"]:
+            return a["priority"] < b["priority"]
+        return a.get("id", 0) < b.get("id", 0)
+
     def insert(self, patient):
         # Time Complexity: O(log n) - appends at end and bubbles up to restore heap order
         self.heap.append(patient)
         curr = len(self.heap) - 1
-        while curr > 0 and self.heap[curr]["priority"] < self.heap[self._parent(curr)]["priority"]:
+        while curr > 0 and self._is_higher_priority(self.heap[curr], self.heap[self._parent(curr)]):
             self._swap(curr, self._parent(curr))
             curr = self._parent(curr)
 
@@ -34,14 +41,14 @@ class MinHeap:
         return root
 
     def _heapify_down(self, i):
-        # Time Complexity: O(log n) - recursive check with smaller child
+        # Time Complexity: O(log n) - checks children and swaps with highest-priority child
         smallest = i
         left = self._left(i)
         right = self._right(i)
 
-        if left < len(self.heap) and self.heap[left]["priority"] < self.heap[smallest]["priority"]:
+        if left < len(self.heap) and self._is_higher_priority(self.heap[left], self.heap[smallest]):
             smallest = left
-        if right < len(self.heap) and self.heap[right]["priority"] < self.heap[smallest]["priority"]:
+        if right < len(self.heap) and self._is_higher_priority(self.heap[right], self.heap[smallest]):
             smallest = right
 
         if smallest != i:
@@ -59,9 +66,9 @@ class MinHeap:
         removed = self.heap[idx]
         self.heap[idx] = self.heap.pop()
         parent = self._parent(idx)
-        if idx > 0 and self.heap[idx]["priority"] < self.heap[parent]["priority"]:
+        if idx > 0 and self._is_higher_priority(self.heap[idx], self.heap[parent]):
             curr = idx
-            while curr > 0 and self.heap[curr]["priority"] < self.heap[self._parent(curr)]["priority"]:
+            while curr > 0 and self._is_higher_priority(self.heap[curr], self.heap[self._parent(curr)]):
                 self._swap(curr, self._parent(curr))
                 curr = self._parent(curr)
         else:
