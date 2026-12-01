@@ -84,22 +84,45 @@ export function GraphCanvas({
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
-  const [stageDims, setStageDims] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  const [stageMetrics, setStageMetrics] = useState<{
+    width: number;
+    height: number;
+    svgLeft: number;
+    svgTop: number;
+    svgWidth: number;
+    svgHeight: number;
+  }>({ width: 0, height: 0, svgLeft: 0, svgTop: 0, svgWidth: 0, svgHeight: 0 });
 
   useEffect(() => {
-    const el = stageRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
+    const stageEl = stageRef.current;
+    const svgEl = svgRef.current;
+    if (!stageEl || !svgEl || typeof ResizeObserver === "undefined") return;
     const update = () => {
-      const rect = el.getBoundingClientRect();
-      setStageDims((prev) =>
-        prev.width === rect.width && prev.height === rect.height
+      const stageRect = stageEl.getBoundingClientRect();
+      const svgRect = svgEl.getBoundingClientRect();
+      const next = {
+        width: stageRect.width,
+        height: stageRect.height,
+        svgLeft: svgRect.left - stageRect.left,
+        svgTop: svgRect.top - stageRect.top,
+        svgWidth: svgRect.width,
+        svgHeight: svgRect.height,
+      };
+      setStageMetrics((prev) =>
+        prev.width === next.width &&
+        prev.height === next.height &&
+        prev.svgLeft === next.svgLeft &&
+        prev.svgTop === next.svgTop &&
+        prev.svgWidth === next.svgWidth &&
+        prev.svgHeight === next.svgHeight
           ? prev
-          : { width: rect.width, height: rect.height },
+          : next,
       );
     };
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(el);
+    ro.observe(stageEl);
+    ro.observe(svgEl);
     return () => ro.disconnect();
   }, []);
 
@@ -413,23 +436,24 @@ export function GraphCanvas({
     top: string;
     placeBelow: boolean;
   } {
-    if (stageDims.width <= 0 || stageDims.height <= 0) {
+    if (stageMetrics.width <= 0 || stageMetrics.height <= 0 || stageMetrics.svgWidth <= 0 || stageMetrics.svgHeight <= 0) {
       const pctX = clamp((svgX / VIEW_W) * 100, 18, 82);
       const placeBelow = svgY < 210;
       const pctY = clamp((svgY / VIEW_H) * 100, 14, 88);
       return { left: `${pctX}%`, top: `${pctY}%`, placeBelow };
     }
-    const scale = Math.min(stageDims.width / VIEW_W, stageDims.height / VIEW_H);
-    const offsetX = (stageDims.width - VIEW_W * scale) / 2;
-    const offsetY = (stageDims.height - VIEW_H * scale) / 2;
-    const pxX = offsetX + svgX * scale;
-    const pxY = offsetY + svgY * scale;
-    const halfW = Math.min(132, stageDims.width * 0.42);
-    const clampedX = clamp(pxX, halfW + 8, Math.max(halfW + 8, stageDims.width - halfW - 8));
-    const placeBelow = pxY < 195;
+    const scale = Math.min(stageMetrics.svgWidth / VIEW_W, stageMetrics.svgHeight / VIEW_H);
+    const offsetX = (stageMetrics.svgWidth - VIEW_W * scale) / 2;
+    const offsetY = (stageMetrics.svgHeight - VIEW_H * scale) / 2;
+    const pxX = stageMetrics.svgLeft + offsetX + svgX * scale;
+    const pxY = stageMetrics.svgTop + offsetY + svgY * scale;
+    const halfW = Math.min(132, stageMetrics.width * 0.42);
+    const clampedX = clamp(pxX, halfW + 8, Math.max(halfW + 8, stageMetrics.width - halfW - 8));
+    const placeBelow = pxY < Math.min(195, stageMetrics.height * 0.55);
+    const minBelowTop = Math.max(14, stageMetrics.svgTop + 8);
     const clampedY = placeBelow
-      ? clamp(pxY + 26, 58, Math.max(58, stageDims.height - 150))
-      : clamp(pxY - 22, 150, Math.max(150, stageDims.height - 14));
+      ? clamp(pxY + 26, minBelowTop, Math.max(minBelowTop, stageMetrics.height - 150))
+      : clamp(pxY - 22, Math.min(150, stageMetrics.height - 14), Math.max(150, stageMetrics.height - 14));
     return {
       left: `${Math.round(clampedX)}px`,
       top: `${Math.round(clampedY)}px`,
@@ -656,62 +680,64 @@ export function GraphCanvas({
 
   return (
     <div className="canvas-stage" ref={stageRef}>
-      <div className="canvas-toolbar" role="toolbar" aria-label="Grid editing tools">
-        <button
-          type="button"
-          className="tool-btn"
-          aria-pressed={mode === "select"}
-          onClick={() => {
-            onModeChange("select");
-            setConnectSourceId(null);
-          }}
-        >
-          <PointerIcon />
-          <span>{algorithm === "prims" ? "Select / Start" : "Select"}</span>
-        </button>
+      <div className="canvas-top-overlays">
+        <div className="canvas-toolbar" role="toolbar" aria-label="Grid editing tools">
+          <button
+            type="button"
+            className="tool-btn"
+            aria-pressed={mode === "select"}
+            onClick={() => {
+              onModeChange("select");
+              setConnectSourceId(null);
+            }}
+          >
+            <PointerIcon />
+            <span>{algorithm === "prims" ? "Select / Start" : "Select"}</span>
+          </button>
 
-        <button
-          type="button"
-          className="tool-btn"
-          aria-pressed={mode === "add-node"}
-          onClick={() => {
-            onModeChange("add-node");
-            setConnectSourceId(null);
-            setEditor(null);
-          }}
-        >
-          <AddNodeIcon />
-          <span>Add Hub</span>
-        </button>
+          <button
+            type="button"
+            className="tool-btn"
+            aria-pressed={mode === "add-node"}
+            onClick={() => {
+              onModeChange("add-node");
+              setConnectSourceId(null);
+              setEditor(null);
+            }}
+          >
+            <AddNodeIcon />
+            <span>Add Hub</span>
+          </button>
 
-        <button
-          type="button"
-          className="tool-btn"
-          aria-pressed={mode === "connect"}
-          onClick={() => {
-            onModeChange("connect");
-            setConnectSourceId(null);
-            setEditor(null);
-          }}
-        >
-          <ConnectLinkIcon />
-          <span>Link Hubs</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            className="tool-btn"
+            aria-pressed={mode === "connect"}
+            onClick={() => {
+              onModeChange("connect");
+              setConnectSourceId(null);
+              setEditor(null);
+            }}
+          >
+            <ConnectLinkIcon />
+            <span>Link Hubs</span>
+          </button>
+        </div>
 
-      <div className="canvas-legend" aria-label="Edge state legend">
-        <span className="legend-item">
-          <span className="legend-swatch legend-swatch--candidate" aria-hidden="true" />
-          <span>Candidate</span>
-        </span>
-        <span className="legend-item">
-          <span className="legend-swatch legend-swatch--mst" aria-hidden="true" />
-          <span>MST Link</span>
-        </span>
-        <span className="legend-item">
-          <span className="legend-swatch legend-swatch--reject" aria-hidden="true" />
-          <span>Rejected</span>
-        </span>
+        <div className="canvas-legend" aria-label="Edge state legend">
+          <span className="legend-item">
+            <span className="legend-swatch legend-swatch--candidate" aria-hidden="true" />
+            <span>Candidate</span>
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch legend-swatch--mst" aria-hidden="true" />
+            <span>MST Link</span>
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch legend-swatch--reject" aria-hidden="true" />
+            <span>Rejected</span>
+          </span>
+        </div>
       </div>
 
       <svg

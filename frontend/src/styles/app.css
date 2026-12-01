@@ -40,7 +40,7 @@
 
 .brand-title {
   margin: 0;
-  font-size: clamp(1.05rem, 0.95rem + 0.35vw, 1.25rem);
+  font-size: clamp(1.125rem, 1.02rem + 0.35vw, 1.25rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -154,11 +154,21 @@
   background-color: var(--surface-paper);
 }
 
-.canvas-toolbar {
+.canvas-top-overlays {
   position: absolute;
   inset-block-start: 0.875rem;
-  inset-inline-start: 0.875rem;
+  inset-inline: 0.875rem;
   z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  pointer-events: none;
+}
+
+.canvas-toolbar {
+  pointer-events: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -203,10 +213,7 @@
 }
 
 .canvas-legend {
-  position: absolute;
-  inset-block-start: 0.875rem;
-  inset-inline-end: 0.875rem;
-  z-index: 4;
+  pointer-events: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -753,7 +760,6 @@
   .app-shell {
     block-size: auto;
     overflow: visible;
-    overflow-x: clip;
   }
 
   .workspace-grid {
@@ -762,9 +768,51 @@
   }
 
   .canvas-stage {
+    flex-direction: column;
+    align-items: stretch;
     inline-size: 100%;
     min-block-size: 0;
-    aspect-ratio: 16 / 10;
+  }
+
+  .canvas-top-overlays {
+    position: static;
+    pointer-events: auto;
+    inline-size: 100%;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
+    background-color: var(--surface-panel);
+    border-block-end: 1px solid var(--line-hairline);
+  }
+
+  .canvas-toolbar {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  .canvas-legend {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+
+  .graph-svg {
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1000 / 620;
+  }
+
+  .canvas-hint-chip {
+    position: static;
+    max-inline-size: none;
+    padding: 0.4375rem 0.75rem;
+    border: 0;
+    border-block-start: 1px solid var(--line-hairline);
+    border-radius: 0;
+    background-color: var(--surface-panel);
   }
 
   .inspector-rail {
@@ -778,16 +826,12 @@
     padding: 0.625rem 0.875rem;
   }
 
-  .canvas-stage {
-    inline-size: 100%;
-    min-block-size: 0;
-    aspect-ratio: 4 / 3;
+  .canvas-top-overlays {
+    padding: 0.4375rem 0.625rem;
   }
 
-  .canvas-toolbar {
-    inset-block-start: 0.5rem;
-    inset-inline-start: 0.5rem;
-    max-inline-size: calc(100% - 1rem);
+  .tool-btn {
+    padding: 0.375rem 0.625rem;
   }
 
   .canvas-legend {

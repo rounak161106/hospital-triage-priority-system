@@ -113,7 +113,7 @@ The palette balances warm architectural paper against high-contrast carbon ink a
 **Character:** Nordic/Swiss humanist grotesk clarity for UI controls and plain-English step captions, paired with `Chivo Mono` strictly for edge weights, node IDs, heap indices, and cost figures so numbers never jitter during live playback.
 
 ### Hierarchy
-- **Display** (`700`, `clamp(1.05rem, 0.95rem + 0.35vw, 1.25rem)`, `1.2`): Product title (`GridSpan`) in top bar.
+- **Display** (`700`, `clamp(1.125rem, 1.02rem + 0.35vw, 1.25rem)`, `1.2`): Product title (`GridSpan`) in top bar.
 - **Title** (`700`, `0.875rem`, `1.4`): Inspector section headings (`Network Cost Summary`, `Indexed Binary Min-Heap`).
 - **Body** (`400–500`, `0.9rem–1rem`, `1.4–1.5`): Single-line step explanation caption and helper hints.
 - **Tabular Data** (`600–700`, `0.75rem–1.5rem`, `tabular-nums`): Cost summary totals, graph weights, and live DS tables.

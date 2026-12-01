@@ -542,7 +542,7 @@ def build_presentation() -> None:
         s1.shapes.add_picture(str(img_mst), Inches(7.4), Inches(1.45), width=Inches(5.3))
         _set_notes(
             s1,
-            "Good morning/afternoon. My name is presenting GridSpan for the CSM228 Data Structures Continuous Assessment. "
+            "Good morning/afternoon. Today I am presenting GridSpan for the CSM228 Data Structures Continuous Assessment. "
             "Rather than building an abstract graph toy, GridSpan solves a real civil-telecom problem: connecting regional city hubs "
             "with fiber-optic cable at minimum trenching cost using Prim's and Kruskal's Minimum Spanning Tree algorithms—powered "
             "completely by from-scratch Python data structures without library shortcuts."
@@ -847,7 +847,7 @@ def build_presentation() -> None:
             "I am now ready to switch to the live GridSpan application and demonstrate both algorithms interactively."
         )
 
-    prs.save(OUT_PPTX)
+    prs.save(str(OUT_PPTX))
     print(f"Saved presentation to {OUT_PPTX}")
 
 
