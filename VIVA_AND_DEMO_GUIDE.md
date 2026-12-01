@@ -9,13 +9,13 @@
    - Ensure top switch is on **Prim's** with Start Hub **`A` (Central IX)** (indicated by the blue `START` ring).
    - Click **Play** (or **Forward** step-by-step) and point out:
      - Amber candidate links being relaxed (`Check A–B`, `push B`).
-     - **`decrease_key`** event (`Relax B–C (cost 9 < 11): O(log V) decrease_key updates Hub C in Min-Heap`) updating the right-hand **Indexed Binary Min-Heap** table in place.
+     - **`decrease_key`** event (`Relax B–C (cost 9 < 11): decrease_key updates Hub C in O(log V)`) updating the right-hand **Indexed Binary Min-Heap** table in place.
      - Smooth end-of-algorithm fade-out of unused links, leaving the **35-unit MST** (**62% savings**).
    - **Evaluator Challenge Demo:** Click directly on **Hub `E` (East Relay)** on the canvas (or change **Start Hub** dropdown) -> press **Play** again to prove Prim's discovers links in a different order yet reaches the **exact same optimal MST weight (`35`)**.
 3. **Kruskal's Algorithm + Cycle Detection (45s):**
    - Click **Kruskal's** at the top switch.
    - Show the right panel switching to **Disjoint Set Components** and **Sorted Edges (`MergeSort`)**.
-   - Step through **B–E (cost 5)** -> point out the crimson dashed flash and caption (`Reject B–E: both hubs share root D — adding it would form a cycle`), then jump/play to completion (`35` cost, `62%` saved).
+   - Step through **B–E (cost 5)** -> point out the crimson dashed flash and caption (`Reject B–E (cost 5): both share root D, forming a cycle.`), then jump/play to completion (`35` cost, `62%` saved).
 4. **Live Topology Manipulation & Disconnected Forest (45s):**
    - Click **cost pill `3` (`D–E`)** and change it to `15` -> watch the MST automatically recompute via Python FastAPI.
    - Switch Grid dropdown to **Split Archipelago** -> show the `BFSQueue` notice (`Minimum Spanning Forest across 2 components`).

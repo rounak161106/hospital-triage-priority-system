@@ -90,8 +90,9 @@ def serve_frontend(full_path: str) -> Any:
         raise HTTPException(status_code=404, detail="API route not found")
 
     if FRONTEND_DIST.is_dir():
+        dist_root = FRONTEND_DIST.resolve()
         requested = (FRONTEND_DIST / full_path).resolve()
-        if full_path and requested.is_file() and str(requested).startswith(str(FRONTEND_DIST.resolve())):
+        if full_path and requested.is_file() and requested.is_relative_to(dist_root):
             return FileResponse(requested)
         index_html = FRONTEND_DIST / "index.html"
         if index_html.is_file():

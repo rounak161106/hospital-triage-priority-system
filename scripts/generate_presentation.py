@@ -127,13 +127,15 @@ def _draw_metro_diagram(out_path: Path, mode: str) -> None:
                 color, lw, ls, alpha = "#CBD2D9", 1.5, "--", 0.28
                 pill_bg, pill_edge, pill_txt = "#F8F9FA", "#D2D8CE", "#9AA5A1"
         elif mode == "prims_mid":
+            # Matches Step 17/18 of run_prims_trace(MetroCoreRing, "A"):
+            # Accepted: A-B (10), B-D (4), D-E (3); Rejected: A-D (13), B-E (5); Active: E-G (6)
             if (u, v) in {("A", "B"), ("B", "D"), ("D", "E")}:
                 color, lw, ls, alpha = EMERALD, 4.2, "-", 1.0
                 pill_bg, pill_edge, pill_txt = EMERALD, "#095B46", "#FFFFFF"
-            elif (u, v) == ("C", "D"):
+            elif (u, v) == ("E", "G"):
                 color, lw, ls, alpha = AMBER, 3.6, "--", 1.0
                 pill_bg, pill_edge, pill_txt = AMBER_SOFT, AMBER, "#92400E"
-            elif (u, v) in {("B", "E"), ("B", "C")}:
+            elif (u, v) in {("A", "D"), ("B", "E")}:
                 color, lw, ls, alpha = CRIMSON, 2.2, ":", 0.75
                 pill_bg, pill_edge, pill_txt = CRIMSON_SOFT, CRIMSON, "#991B1B"
             else:
@@ -341,7 +343,7 @@ def _draw_architecture_diagram(out_path: Path) -> None:
         (0.3, 0.7, 3.3, 2.8, COBALT_SOFT, COBALT, "1. Pure-Python DSA Engine (dsa/)",
          "• AdjacencyListGraph\n• IndexedBinaryMinHeap\n• DisjointSet (Rank + Compression)\n• Custom MergeSort + BFSQueue\n• Zero stdlib heapq/sort/networkx"),
         (4.35, 0.7, 3.3, 2.8, EMERALD_SOFT, EMERALD, "2. FastAPI Trace Server (backend/)",
-         "• GET /api/presets (4 Grids)\n• POST /api/run (Prim/Kruskal)\n• Emits exact step snapshots\n• Static SPA hosting (run.py)\n• 17 Pytest + Ruff + Mypy checks"),
+         "• GET /api/presets (4 Grids)\n• POST /api/run (Prim/Kruskal)\n• Emits exact step snapshots\n• Static SPA hosting (run.py)\n• 19 Pytest + Ruff + Mypy checks"),
         (8.4, 0.7, 3.3, 2.8, PANEL, MUTED, "3. React + GSAP Canvas (frontend/)",
          "• Pure offline SVG City Grid\n• Clickable Prim's Start Hub\n• GSAP draw-in & end fade-out\n• Live Heap / DSU Inspector\n• Self-hosted local fonts"),
     ]
@@ -727,16 +729,16 @@ def build_presentation() -> None:
         _set_bg(s7, C_PAPER)
         _add_header(s7, "4. Implementation", "End-to-End Architecture & Verification Pipeline", 7)
 
-        s7.shapes.add_picture(str(img_arch), Inches(0.65), Inches(1.75), width=Inches(12.03))
+        s7.shapes.add_picture(str(img_arch), Inches(0.95), Inches(1.68), width=Inches(11.4))
         _add_card(
-            s7, 0.65, 5.45, 5.85, 1.3,
+            s7, 0.65, 5.48, 5.85, 1.32,
             "Single-Command Local Reliability",
             ["• python run.py serves compiled Vite/GSAP static assets directly from FastAPI on 127.0.0.1:8000 — 100% offline-safe."],
         )
         _add_card(
-            s7, 6.8, 5.45, 5.88, 1.3,
+            s7, 6.8, 5.48, 5.88, 1.32,
             "Automated Verification",
-            ["• 17 Pytest unit & randomized MST parity tests, Ruff lint, Mypy strict types, TypeScript build, and headless Chromium checks."],
+            ["• 19 Pytest unit & randomized MST parity tests, Ruff lint, Mypy strict types, TypeScript build, and Playwright checks."],
             bg=C_EMERALD_SOFT, border=C_EMERALD, title_color=C_EMERALD,
         )
         _set_notes(
@@ -768,8 +770,8 @@ def build_presentation() -> None:
         _set_notes(
             s8,
             "Here is Prim's working methodology on the Metro Core Ring preset. Starting at Hub A, Prim's grows a single connected tree outward. "
-            "Whenever a newly visited hub reveals a cheaper corridor to an already-queued hub—like C-D or B-C—decrease_key promotes that hub in the Min-Heap. "
-            "At the end, all unused edges smoothly fade out to reveal the exact 6-link MST costing 35 units."
+            "Whenever a newly visited hub reveals a cheaper corridor to an already-queued hub—like D-C (9 to 8) or D-E (5 to 3)—decrease_key promotes that hub in the Min-Heap, "
+            "while superseded links like A-D (x13) and B-E (x5) are skipped as already visited. At the end, all unused edges smoothly fade out to reveal the exact 6-link MST costing 35 units."
         )
 
         # Slide 9: Working Methodology — Kruskal's

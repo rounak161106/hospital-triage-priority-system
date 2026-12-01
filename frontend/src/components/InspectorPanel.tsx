@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { AlgorithmId, RunTraceResponse, TraceStep } from "../types/mst";
 
 interface InspectorPanelProps {
@@ -17,6 +18,17 @@ export function InspectorPanel({
   trace,
   currentStep,
 }: InspectorPanelProps) {
+  const activeRowRef = useRef<HTMLTableRowElement | null>(null);
+
+  useEffect(() => {
+    if (!activeRowRef.current) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    activeRowRef.current.scrollIntoView({
+      block: "nearest",
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [currentStep?.index, algorithm]);
+
   const isComplete = currentStep?.action === "complete";
   const originalWeight = trace?.originalWeight ?? 0;
   const displayedMstWeight = isComplete
@@ -101,7 +113,7 @@ export function InspectorPanel({
                         ? "ds-row--accepted"
                         : "";
                     return (
-                      <tr key={entry.nodeId} className={rowClass}>
+                      <tr key={entry.nodeId} ref={isUpdated ? activeRowRef : undefined} className={rowClass}>
                         <td className="tabular">[{entry.index}]</td>
                         <td className="tabular">
                           <strong>{entry.nodeId}</strong>
@@ -175,6 +187,7 @@ export function InspectorPanel({
                             : row.status === "rejected"
                               ? "ds-row--rejected"
                               : "";
+                      const isFocusRow = row.status === "active" || currentStep?.edgeId === row.edgeId;
                       const stateLabel =
                         row.status === "accepted"
                           ? "MST"
@@ -184,7 +197,7 @@ export function InspectorPanel({
                               ? "Check"
                               : "Queue";
                       return (
-                        <tr key={row.edgeId} className={rowClass}>
+                        <tr key={row.edgeId} ref={isFocusRow ? activeRowRef : undefined} className={rowClass}>
                           <td className="tabular">{row.rank}</td>
                           <td className="tabular">
                             {row.u} – {row.v}

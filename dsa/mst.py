@@ -113,7 +113,7 @@ def run_prims_trace(
                 node_id=seed_id,
                 caption=(
                     f"Start Prim's at Hub {seed_id} ({_node_name(graph, seed_id)}): "
-                    f"push {seed_id} with cost 0 into IndexedBinaryMinHeap."
+                    f"push {seed_id} (cost 0) into Min-Heap."
                 ),
                 operation_summary=f"push({seed_id}, 0)",
             )
@@ -122,8 +122,8 @@ def run_prims_trace(
                 action="component_jump",
                 node_id=seed_id,
                 caption=(
-                    f"Disconnected cluster detected via BFSQueue: jump to Hub {seed_id} "
-                    f"({_node_name(graph, seed_id)}) to extend Minimum Spanning Forest."
+                    f"BFSQueue jump: start new cluster at Hub {seed_id} "
+                    f"({_node_name(graph, seed_id)}) for MSF."
                 ),
                 operation_summary=f"BFSQueue jump -> push({seed_id}, 0)",
             )
@@ -188,7 +188,7 @@ def run_prims_trace(
                             active_edge_id=eid,
                             caption=(
                                 f"Skip {u}–{v} (cost {_fmt_cost(w)}): "
-                                f"Hub {v} is already connected to the backbone."
+                                f"Hub {v} is already in the backbone."
                             ),
                             operation_summary=f"reject({u}–{v}): visited",
                         )
@@ -203,7 +203,7 @@ def run_prims_trace(
                         active_edge_id=eid,
                         caption=(
                             f"Check {u}–{v} (cost {_fmt_cost(w)}): "
-                            f"push Hub {v} into Min-Heap with key {_fmt_cost(w)}."
+                            f"push Hub {v} into Min-Heap (key {_fmt_cost(w)})."
                         ),
                         operation_summary=f"push({v}, {_fmt_cost(w)}) via {u}–{v}",
                     )
@@ -218,7 +218,7 @@ def run_prims_trace(
                             active_edge_id=eid,
                             caption=(
                                 f"Relax {u}–{v} (cost {_fmt_cost(w)} < {_fmt_cost(old_w)}): "
-                                f"O(log V) decrease_key updates Hub {v} in Min-Heap."
+                                f"decrease_key updates Hub {v} in O(log V)."
                             ),
                             operation_summary=f"decrease_key({v}, {_fmt_cost(old_w)} -> {_fmt_cost(w)})",
                         )
@@ -233,20 +233,20 @@ def run_prims_trace(
                             active_edge_id=eid,
                             caption=(
                                 f"Skip {u}–{v} (cost {_fmt_cost(w)} >= {_fmt_cost(old_w)}): "
-                                f"Min-Heap already holds a cheaper route to Hub {v}."
+                                f"Min-Heap has a cheaper route to {v}."
                             ),
                             operation_summary=f"reject({u}–{v}): {_fmt_cost(w)} >= {_fmt_cost(old_w)}",
                         )
 
     savings = round(original_weight - mst_weight, 6)
     savings_pct = round((savings / original_weight) * 100.0, 1) if original_weight > 0 else 0.0
-    structure_word = "Minimum Spanning Tree" if is_connected else f"Minimum Spanning Forest ({component_count} clusters)"
+    structure_word = "MST" if is_connected else f"MSF ({component_count} clusters)"
 
     push_step(
         action="complete",
         caption=(
-            f"Prim's complete: {structure_word} built with {len(accepted_edge_ids)} links — "
-            f"cost reduced from {_fmt_cost(original_weight)} to {_fmt_cost(mst_weight)} "
+            f"Prim's complete: {len(accepted_edge_ids)}-link {structure_word} cuts cost "
+            f"{_fmt_cost(original_weight)} → {_fmt_cost(mst_weight)} "
             f"(saved {_fmt_cost(savings)}, {savings_pct}%)."
         ),
         operation_summary=f"Complete: MST cost {_fmt_cost(mst_weight)}",
@@ -426,20 +426,20 @@ def run_kruskals_trace(graph: AdjacencyListGraph) -> dict[str, Any]:
                 active_edge_id=edge.id,
                 caption=(
                     f"Reject {edge.u}–{edge.v} (cost {_fmt_cost(edge.weight)}): "
-                    f"both hubs share root {root_u} — adding it would form a cycle."
+                    f"both share root {root_u}, forming a cycle."
                 ),
                 operation_summary=f"reject({edge.u}–{edge.v}): cycle in set {root_u}",
             )
 
     savings = round(original_weight - mst_weight, 6)
     savings_pct = round((savings / original_weight) * 100.0, 1) if original_weight > 0 else 0.0
-    structure_word = "Minimum Spanning Tree" if is_connected else f"Minimum Spanning Forest ({component_count} clusters)"
+    structure_word = "MST" if is_connected else f"MSF ({component_count} clusters)"
 
     push_step(
         action="complete",
         caption=(
-            f"Kruskal's complete: {structure_word} built with {len(accepted_edge_ids)} links — "
-            f"cost reduced from {_fmt_cost(original_weight)} to {_fmt_cost(mst_weight)} "
+            f"Kruskal's complete: {len(accepted_edge_ids)}-link {structure_word} cuts cost "
+            f"{_fmt_cost(original_weight)} → {_fmt_cost(mst_weight)} "
             f"(saved {_fmt_cost(savings)}, {savings_pct}%)."
         ),
         operation_summary=f"Complete: MST cost {_fmt_cost(mst_weight)}",

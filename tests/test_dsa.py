@@ -268,3 +268,30 @@ def test_randomized_graphs_mst_parity() -> None:
         kruskal = run_kruskals_trace(g)
         assert prim["mstWeight"] == pytest.approx(kruskal["mstWeight"])
         assert len(prim["mstEdgeIds"]) == len(kruskal["mstEdgeIds"])
+
+        # Every edge in Prim's must be partitioned cleanly into accepted or rejected
+        final_prim = prim["steps"][-1]
+        p_acc = set(final_prim["acceptedEdgeIds"])
+        p_rej = set(final_prim["rejectedEdgeIds"])
+        assert len(p_acc) == len(final_prim["acceptedEdgeIds"])
+        assert len(p_rej) == len(final_prim["rejectedEdgeIds"])
+        assert p_acc.isdisjoint(p_rej)
+        assert len(p_acc) + len(p_rej) == g.edge_count()
+
+
+def test_zero_weight_edges_and_isolated_node_msf() -> None:
+    g = AdjacencyListGraph()
+    g.add_node("A", "Hub A", 10, 10)
+    g.add_node("B", "Hub B", 50, 10)
+    g.add_node("C", "Hub C", 90, 10)
+    g.add_node("Z", "Solo Hub", 200, 200)
+    g.add_edge("e1", "A", "B", 0.0)
+    g.add_edge("e2", "B", "C", 5.0)
+    g.add_edge("e3", "A", "C", 8.0)
+
+    prim = run_prims_trace(g, start_node_id="Z")
+    kruskal = run_kruskals_trace(g)
+    assert not prim["isConnected"]
+    assert prim["componentCount"] == kruskal["componentCount"] == 2
+    assert prim["mstWeight"] == kruskal["mstWeight"] == 5.0
+    assert len(prim["mstEdgeIds"]) == len(kruskal["mstEdgeIds"]) == 2

@@ -139,6 +139,7 @@
 .canvas-column {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  min-inline-size: 0;
   min-block-size: 0;
 }
 
@@ -302,7 +303,10 @@
   flex-direction: column;
   gap: 0.5rem;
   transform: translate(-50%, -100%);
-  margin-block-start: -0.75rem;
+}
+
+.inline-editor-popover--below {
+  transform: translate(-50%, 0);
 }
 
 .popover-title {
@@ -410,7 +414,7 @@
 
 .caption-text {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink-primary);
   line-height: 1.4;
@@ -758,7 +762,8 @@
   }
 
   .canvas-stage {
-    min-block-size: 24rem;
+    inline-size: 100%;
+    min-block-size: 0;
     aspect-ratio: 16 / 10;
   }
 
@@ -774,7 +779,8 @@
   }
 
   .canvas-stage {
-    min-block-size: 19rem;
+    inline-size: 100%;
+    min-block-size: 0;
     aspect-ratio: 4 / 3;
   }
 

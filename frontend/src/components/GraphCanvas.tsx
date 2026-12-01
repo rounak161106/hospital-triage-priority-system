@@ -1,7 +1,7 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AlgorithmId, CanvasMode, GraphEdge, GraphNode, TraceStep } from "../types/mst";
 import { AddNodeIcon, ConnectLinkIcon, PointerIcon } from "./Icons";
 
@@ -42,6 +42,22 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+function getSvgViewportMetrics(svg: SVGSVGElement): {
+  rect: DOMRect;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+} {
+  const rect = svg.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return { rect, scale: 1, offsetX: 0, offsetY: 0 };
+  }
+  const scale = Math.min(rect.width / VIEW_W, rect.height / VIEW_H);
+  const offsetX = (rect.width - VIEW_W * scale) / 2;
+  const offsetY = (rect.height - VIEW_H * scale) / 2;
+  return { rect, scale, offsetX, offsetY };
+}
+
 export function GraphCanvas({
   nodes,
   edges,
@@ -68,6 +84,55 @@ export function GraphCanvas({
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
+  const [stageDims, setStageDims] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      setStageDims((prev) =>
+        prev.width === rect.width && prev.height === rect.height
+          ? prev
+          : { width: rect.width, height: rect.height },
+      );
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    setEditor(null);
+    setConnectSourceId(null);
+    setEditorError(null);
+  }, [algorithm]);
+
+  useEffect(() => {
+    if (!editor) return;
+    if (editor.kind === "node" && !nodes.some((n) => n.id === editor.nodeId)) {
+      setEditor(null);
+    } else if (editor.kind === "edge" && !edges.some((e) => e.id === editor.edgeId)) {
+      setEditor(null);
+    }
+  }, [editor, nodes, edges]);
+
+  useEffect(() => {
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (editor) {
+        setEditor(null);
+        setEditorError(null);
+      } else if (connectSourceId) {
+        setConnectSourceId(null);
+      } else if (mode !== "select") {
+        onModeChange("select");
+      }
+    }
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [editor, connectSourceId, mode, onModeChange]);
 
   const dragRef = useRef<{
     nodeId: string;
@@ -277,7 +342,7 @@ export function GraphCanvas({
                 {
                   strokeDasharray: len,
                   strokeDashoffset: 0,
-                  duration: 0.42,
+                  duration: 0.34,
                   ease: "power3.out",
                   clearProps: "strokeDasharray,strokeDashoffset",
                 },
@@ -291,7 +356,7 @@ export function GraphCanvas({
                 gsap.fromTo(
                   nodeInner,
                   { scale: 1.16 },
-                  { scale: 1, duration: 0.36, transformOrigin: "center center", ease: "back.out(1.7)" },
+                  { scale: 1, duration: 0.32, transformOrigin: "center center", ease: "back.out(1.7)" },
                 );
               }
             }
@@ -308,14 +373,14 @@ export function GraphCanvas({
               gsap.fromTo(
                 rejectPill,
                 { x: -4 },
-                { x: 0, duration: 0.32, ease: "elastic.out(1.2, 0.3)", clearProps: "x" },
+                { x: 0, duration: 0.28, ease: "elastic.out(1.2, 0.3)", clearProps: "x" },
               );
             }
             if (rejectLine) {
               gsap.fromTo(
                 rejectLine,
                 { opacity: 1, strokeWidth: 4.5 },
-                { opacity: 0.52, strokeWidth: 2.5, duration: 0.45, ease: "power2.out", clearProps: "strokeWidth,opacity" },
+                { opacity: 0.52, strokeWidth: 2.5, duration: 0.34, ease: "power2.out", clearProps: "strokeWidth,opacity" },
               );
             }
           }
@@ -334,25 +399,48 @@ export function GraphCanvas({
   function clientToSvg(clientX: number, clientY: number): { x: number; y: number } {
     const svg = svgRef.current;
     if (!svg) return { x: 500, y: 310 };
-    const rect = svg.getBoundingClientRect();
-    const relX = ((clientX - rect.left) / rect.width) * VIEW_W;
-    const relY = ((clientY - rect.top) / rect.height) * VIEW_H;
+    const { rect, scale, offsetX, offsetY } = getSvgViewportMetrics(svg);
+    const relX = (clientX - rect.left - offsetX) / scale;
+    const relY = (clientY - rect.top - offsetY) / scale;
     return {
       x: Math.round(clamp(relX, 46, VIEW_W - 46)),
       y: Math.round(clamp(relY, 54, VIEW_H - 54)),
     };
   }
 
-  function svgToPopoverStyle(svgX: number, svgY: number): { left: string; top: string } {
-    const pctX = clamp((svgX / VIEW_W) * 100, 15, 85);
-    const pctY = clamp((svgY / VIEW_H) * 100, 22, 88);
-    return { left: `${pctX}%`, top: `${pctY}%` };
+  function getPopoverPlacement(svgX: number, svgY: number): {
+    left: string;
+    top: string;
+    placeBelow: boolean;
+  } {
+    if (stageDims.width <= 0 || stageDims.height <= 0) {
+      const pctX = clamp((svgX / VIEW_W) * 100, 18, 82);
+      const placeBelow = svgY < 210;
+      const pctY = clamp((svgY / VIEW_H) * 100, 14, 88);
+      return { left: `${pctX}%`, top: `${pctY}%`, placeBelow };
+    }
+    const scale = Math.min(stageDims.width / VIEW_W, stageDims.height / VIEW_H);
+    const offsetX = (stageDims.width - VIEW_W * scale) / 2;
+    const offsetY = (stageDims.height - VIEW_H * scale) / 2;
+    const pxX = offsetX + svgX * scale;
+    const pxY = offsetY + svgY * scale;
+    const halfW = Math.min(132, stageDims.width * 0.42);
+    const clampedX = clamp(pxX, halfW + 8, Math.max(halfW + 8, stageDims.width - halfW - 8));
+    const placeBelow = pxY < 195;
+    const clampedY = placeBelow
+      ? clamp(pxY + 26, 58, Math.max(58, stageDims.height - 150))
+      : clamp(pxY - 22, 150, Math.max(150, stageDims.height - 14));
+    return {
+      left: `${Math.round(clampedX)}px`,
+      top: `${Math.round(clampedY)}px`,
+      placeBelow,
+    };
   }
 
   function handleCanvasClick(event: ReactMouseEvent<SVGSVGElement>) {
     if (mode === "add-node") {
       const target = event.target as HTMLElement;
-      if (target.closest("[data-interactive-element='true']")) {
+      if (target.closest(".graph-node-group")) {
         return;
       }
       const coords = clientToSvg(event.clientX, event.clientY);
@@ -393,6 +481,44 @@ export function GraphCanvas({
     }
   }
 
+  function handleNodePointerCancel(event: ReactPointerEvent<SVGGElement>) {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    dragRef.current = null;
+  }
+
+  function openLinkConnectEditor(sourceNode: GraphNode, targetNode: GraphNode) {
+    const midX = (sourceNode.x + targetNode.x) / 2;
+    const midY = (sourceNode.y + targetNode.y) / 2;
+    const existingEdge = edges.find(
+      (e) =>
+        (e.u === sourceNode.id && e.v === targetNode.id) ||
+        (e.u === targetNode.id && e.v === sourceNode.id),
+    );
+    setEditorError(null);
+    if (existingEdge) {
+      setEditor({
+        kind: "edge",
+        edgeId: existingEdge.id,
+        u: existingEdge.u,
+        v: existingEdge.v,
+        x: midX,
+        y: midY,
+        weightInput: formatWeight(existingEdge.weight),
+      });
+    } else {
+      setEditor({
+        kind: "new-edge",
+        u: sourceNode.id,
+        v: targetNode.id,
+        x: midX,
+        y: midY,
+        weightInput: "5",
+      });
+    }
+  }
+
   function handleNodePointerUp(node: GraphNode, event: ReactPointerEvent<SVGGElement>) {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -417,17 +543,7 @@ export function GraphCanvas({
       }
       const sourceNode = nodeMap.get(connectSourceId);
       if (sourceNode) {
-        const midX = (sourceNode.x + node.x) / 2;
-        const midY = (sourceNode.y + node.y) / 2;
-        setEditorError(null);
-        setEditor({
-          kind: "new-edge",
-          u: sourceNode.id,
-          v: node.id,
-          x: midX,
-          y: midY,
-          weightInput: "5",
-        });
+        openLinkConnectEditor(sourceNode, node);
       }
       setConnectSourceId(null);
       return;
@@ -460,15 +576,7 @@ export function GraphCanvas({
         } else if (connectSourceId !== node.id) {
           const sourceNode = nodeMap.get(connectSourceId);
           if (sourceNode) {
-            setEditorError(null);
-            setEditor({
-              kind: "new-edge",
-              u: sourceNode.id,
-              v: node.id,
-              x: (sourceNode.x + node.x) / 2,
-              y: (sourceNode.y + node.y) / 2,
-              weightInput: "5",
-            });
+            openLinkConnectEditor(sourceNode, node);
           }
           setConnectSourceId(null);
         }
@@ -535,14 +643,16 @@ export function GraphCanvas({
 
   const canvasHint =
     mode === "add-node"
-      ? "Click anywhere on the grid to place a new telecom hub."
+      ? "Click anywhere on the grid to place a new telecom hub (Esc to cancel)."
       : mode === "connect"
         ? connectSourceId
-          ? `Select destination hub to connect from ${connectSourceId}.`
+          ? `Select destination hub to connect from ${connectSourceId} (Esc to cancel).`
           : "Click two hubs sequentially to add or update a fiber link."
         : algorithm === "prims"
-          ? "Click any hub to set Prim's start node · Drag to move · Click weight to edit."
+          ? "Click hub to set Start (click Start again to edit) · Drag to move · Click weight to edit."
           : "Drag hubs to arrange · Click a hub or edge weight to edit.";
+
+  const popoverPlacement = editor ? getPopoverPlacement(editor.x, editor.y) : null;
 
   return (
     <div className="canvas-stage" ref={stageRef}>
@@ -631,7 +741,10 @@ export function GraphCanvas({
         />
 
         {/* Edges Layer */}
-        <g aria-label="Candidate and MST fiber links">
+        <g
+          aria-label="Candidate and MST fiber links"
+          style={{ pointerEvents: mode === "select" ? "auto" : "none" }}
+        >
           {edges.map((edge) => {
             const u = nodeMap.get(edge.u);
             const v = nodeMap.get(edge.v);
@@ -675,6 +788,12 @@ export function GraphCanvas({
               pillTextColor = "#991B1B";
             }
 
+            const pillLabel =
+              isRejected && !isComplete
+                ? `×${formatWeight(edge.weight)}`
+                : formatWeight(edge.weight);
+            const pillWidth = Math.max(38, Math.ceil(pillLabel.length * 8.4 + 14));
+
             return (
               <g
                 key={edge.id}
@@ -692,6 +811,7 @@ export function GraphCanvas({
                   stroke="transparent"
                   strokeWidth={18}
                   onClick={(e) => {
+                    if (mode !== "select") return;
                     e.stopPropagation();
                     openEdgeEditor(edge, midX, midY);
                   }}
@@ -748,14 +868,16 @@ export function GraphCanvas({
                 <g
                   className="edge-weight-pill"
                   data-pill-id={edge.id}
-                  tabIndex={0}
+                  tabIndex={mode === "select" ? 0 : -1}
                   role="button"
                   aria-label={`Link ${edge.u} to ${edge.v}, cost ${formatWeight(edge.weight)}. Press Enter to edit.`}
                   onClick={(e) => {
+                    if (mode !== "select") return;
                     e.stopPropagation();
                     openEdgeEditor(edge, midX, midY);
                   }}
                   onKeyDown={(e) => {
+                    if (mode !== "select") return;
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       openEdgeEditor(edge, midX, midY);
@@ -763,9 +885,9 @@ export function GraphCanvas({
                   }}
                 >
                   <rect
-                    x={midX - 19}
+                    x={midX - pillWidth / 2}
                     y={midY - 12.5}
-                    width={38}
+                    width={pillWidth}
                     height={25}
                     rx={6}
                     fill={pillFill}
@@ -781,7 +903,7 @@ export function GraphCanvas({
                     fontWeight="700"
                     className="tabular"
                   >
-                    {isRejected && !isComplete ? `×${formatWeight(edge.weight)}` : formatWeight(edge.weight)}
+                    {pillLabel}
                   </text>
                 </g>
               </g>
@@ -827,6 +949,7 @@ export function GraphCanvas({
                 onPointerDown={(e) => handleNodePointerDown(node, e)}
                 onPointerMove={handleNodePointerMove}
                 onPointerUp={(e) => handleNodePointerUp(node, e)}
+                onPointerCancel={handleNodePointerCancel}
                 onKeyDown={(e) => handleNodeKeyDown(node, e)}
               >
                 <g className="node-group-inner" data-node-inner={node.id}>
@@ -915,10 +1038,10 @@ export function GraphCanvas({
 
       <div className="canvas-hint-chip">{canvasHint}</div>
 
-      {editor ? (
+      {editor && popoverPlacement ? (
         <div
-          className="inline-editor-popover"
-          style={svgToPopoverStyle(editor.x, editor.y)}
+          className={`inline-editor-popover${popoverPlacement.placeBelow ? " inline-editor-popover--below" : ""}`}
+          style={{ left: popoverPlacement.left, top: popoverPlacement.top }}
           role="dialog"
           aria-label={
             editor.kind === "node"

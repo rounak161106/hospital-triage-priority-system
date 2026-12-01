@@ -10,6 +10,7 @@ venv/
 *.pdf
 frontend/node_modules/
 frontend/dist/
+*.tsbuildinfo
 .impeccable/review/
 .impeccable/mocks/
 .impeccable/questions/

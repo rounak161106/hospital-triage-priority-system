@@ -78,8 +78,8 @@ class IndexedBinaryMinHeap:
     ) -> bool:
         """Lower the priority of an existing key in O(log V) time.
 
-        Returns True if the key was updated, False if new_priority is not strictly better
-        (using deterministic tie-break on parent key when priorities match).
+        Returns True if the key was updated, False if new_priority is not strictly
+        smaller than the key's current priority.
         """
         if key not in self._pos:
             raise KeyError(f"Key '{key}' is not in the IndexedBinaryMinHeap")

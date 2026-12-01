@@ -80,3 +80,8 @@ def test_run_self_loop_returns_400() -> None:
         },
     )
     assert res.status_code == 400
+
+
+def test_unknown_api_route_returns_404() -> None:
+    res = client.get("/api/does-not-exist")
+    assert res.status_code == 404

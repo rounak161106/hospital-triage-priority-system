@@ -166,6 +166,18 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [isPlaying, stepIndex, totalSteps, speed, trace]);
 
+  const handleTogglePlay = useCallback(() => {
+    if (totalSteps === 0) return;
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    if (stepIndex >= totalSteps - 1) {
+      setStepIndex(0);
+    }
+    setIsPlaying(true);
+  }, [isPlaying, stepIndex, totalSteps]);
+
   // Keyboard shortcuts for Space (play/pause) & Left/Right arrows outside form fields
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -176,7 +188,13 @@ export function App() {
       ) {
         return;
       }
-      if (e.key === "ArrowRight") {
+      if (e.key === " ") {
+        if (target && (target.tagName === "BUTTON" || target.getAttribute("role") === "button")) {
+          return;
+        }
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key === "ArrowRight") {
         e.preventDefault();
         setIsPlaying(false);
         setStepIndex((prev) => Math.min(prev + 1, Math.max(0, totalSteps - 1)));
@@ -188,7 +206,7 @@ export function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [totalSteps]);
+  }, [totalSteps, handleTogglePlay]);
 
   const handlePresetChange = useCallback(
     (presetId: string) => {
@@ -203,18 +221,6 @@ export function App() {
     },
     [presets],
   );
-
-  const handleTogglePlay = useCallback(() => {
-    if (totalSteps === 0) return;
-    if (isPlaying) {
-      setIsPlaying(false);
-      return;
-    }
-    if (stepIndex >= totalSteps - 1) {
-      setStepIndex(0);
-    }
-    setIsPlaying(true);
-  }, [isPlaying, stepIndex, totalSteps]);
 
   const handleStepBack = useCallback(() => {
     setIsPlaying(false);
