@@ -26,7 +26,7 @@ def test_presets_endpoint() -> None:
     assert tangled["isConnected"] is True
     assert len(tangled["nodes"]) == 14
     assert len(tangled["edges"]) == 36
-    assert tangled["originalWeight"] == 610.0
+    assert tangled["originalWeight"] == 671.0
 
     prim_res = client.post(
         "/api/run",
@@ -39,7 +39,8 @@ def test_presets_endpoint() -> None:
     )
     assert prim_res.status_code == 200
     prim_data = prim_res.json()
-    assert prim_data["mstWeight"] == 89.0
+    assert prim_data["mstWeight"] == 97.0
+    assert prim_data["savingsPct"] == 85.5
 
     kruskal_res = client.post(
         "/api/run",
@@ -50,7 +51,8 @@ def test_presets_endpoint() -> None:
         },
     )
     assert kruskal_res.status_code == 200
-    assert kruskal_res.json()["mstWeight"] == 89.0
+    assert kruskal_res.json()["mstWeight"] == 97.0
+    assert set(kruskal_res.json()["mstEdgeIds"]) == set(prim_data["mstEdgeIds"])
 
 
 def test_run_prims_and_kruskals_parity_via_api() -> None:

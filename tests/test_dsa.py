@@ -234,23 +234,36 @@ def test_split_archipelago_minimum_spanning_forest() -> None:
 
 
 def test_tangled_mega_web_prunes_dense_mesh_efficiently() -> None:
-    tangled = build_graph_from_dict(PRESETS[4])
+    preset_ids = [p["id"] for p in PRESETS]
+    assert len(preset_ids) == len(set(preset_ids)) == 5
+
+    tangled_dict = PRESETS[4]
+    assert tangled_dict["id"] == "tangled-mega-web"
+    for node in tangled_dict["nodes"]:
+        assert 80 <= node["x"] <= 920
+        assert 110 <= node["y"] <= 510
+
+    tangled = build_graph_from_dict(tangled_dict)
     assert tangled.node_count() == 14
     assert tangled.edge_count() == 36
-    assert tangled.total_network_weight() == 610.0
+    assert tangled.total_network_weight() == 671.0
 
     prim = run_prims_trace(tangled, start_node_id="A")
     kruskal = run_kruskals_trace(tangled)
 
     assert prim["isConnected"]
     assert prim["componentCount"] == 1
-    assert prim["mstWeight"] == kruskal["mstWeight"] == 89.0
+    assert prim["mstWeight"] == kruskal["mstWeight"] == 97.0
     assert len(prim["mstEdgeIds"]) == len(kruskal["mstEdgeIds"]) == 13
     assert set(prim["mstEdgeIds"]) == set(kruskal["mstEdgeIds"])
-    assert prim["savingsPct"] > 80.0
-    assert any(s["action"] == "decrease_key" for s in prim["steps"])
-    assert any(s["action"] == "reject" for s in prim["steps"])
-    assert any(s["action"] == "reject" for s in kruskal["steps"])
+    assert prim["savingsPct"] > 85.0
+    assert sum(1 for s in prim["steps"] if s["action"] == "decrease_key") >= 10
+    assert sum(1 for s in prim["steps"] if s["action"] == "reject") == 23
+    assert sum(1 for s in kruskal["steps"] if s["action"] == "reject") >= 8
+
+    final_prim = prim["steps"][-1]
+    assert len(final_prim["acceptedEdgeIds"]) == 13
+    assert len(final_prim["rejectedEdgeIds"]) == 23
 
 
 def test_empty_and_single_node_graphs() -> None:
