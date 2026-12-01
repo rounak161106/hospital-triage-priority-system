@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T13:05:00+05:30",
+  "title": "Design System: GridSpan",
+  "extensions": {
+    "colorMeta": {
+      "brand-cobalt": {
+        "role": "primary",
+        "displayName": "Cobalt Signal",
+        "canonical": "#1D4ED8",
+        "tonalRamp": ["#0B1D51", "#13318A", "#1D4ED8", "#3B6CE6", "#6B92EE", "#A5BDF6", "#D4E1FB", "#E8EFFD"]
+      },
+      "state-mst": {
+        "role": "secondary",
+        "displayName": "Emerald Conduit",
+        "canonical": "#0D7A5F",
+        "tonalRamp": ["#042E24", "#07503E", "#0D7A5F", "#1B9C7C", "#42BA9C", "#7CD4BD", "#B8EAE0", "#E2F4EE"]
+      },
+      "state-candidate": {
+        "role": "tertiary",
+        "displayName": "Amber Probe",
+        "canonical": "#D97706",
+        "tonalRamp": ["#452102", "#783B04", "#B45309", "#D97706", "#F59E0B", "#FBBF24", "#FDE68A", "#FEF3C7"]
+      },
+      "surface-paper": {
+        "role": "neutral",
+        "displayName": "Survey Paper",
+        "canonical": "#F5F6F3",
+        "tonalRamp": ["#151C24", "#323C47", "#4C5866", "#76828E", "#A9B2AA", "#D2D8CE", "#ECEFEA", "#F5F6F3"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Title", "purpose": "Top bar GridSpan application identity." },
+      "body": { "displayName": "Body & Captions", "purpose": "Single-line plain-English algorithm explanations and controls." },
+      "label": { "displayName": "Tabular Numerals", "purpose": "Edge weights, hub codes, heap indices, and cost figures." }
+    },
+    "shadows": [
+      { "name": "toolbar-float", "value": "0 2px 10px rgb(21 28 36 / 0.06)", "purpose": "Subtle lift for floating SVG mode toolbar." },
+      { "name": "popover-float", "value": "0 10px 28px rgb(21 28 36 / 0.14)", "purpose": "Inline weight and hub editor popover." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Responsive UI button press and state feedback." },
+      { "name": "ease-in-out", "value": "cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "On-screen smooth state transitions." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary transport action (Play, Pause, Replay).",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Play</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-block-size: 2.5rem; padding: 0.5rem 1.0625rem; border: 1px solid #1D4ED8; border-radius: 6px; background: #1D4ED8; color: #FFFFFF; font-weight: 600; cursor: pointer; transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-primary:hover { background: #1E40AF; } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Step Back, Step Forward, and Reset playback controls.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Forward</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; min-block-size: 2.5rem; padding: 0.5rem 0.8125rem; border: 1px solid #D2D8CE; border-radius: 6px; background: #FFFFFF; color: #151C24; font-weight: 600; cursor: pointer; transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-secondary:hover { background: #ECEFEA; border-color: #9AA59A; } .ds-btn-secondary:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Algorithm Segmented Switch",
+      "kind": "nav",
+      "refersTo": "algo-tab-active",
+      "description": "Top switch toggling between Prim's and Kruskal's traces.",
+      "html": "<div class=\"ds-algo-switch\"><button class=\"ds-algo-btn\" aria-pressed=\"true\">Prim's</button><button class=\"ds-algo-btn\" aria-pressed=\"false\">Kruskal's</button></div>",
+      "css": ".ds-algo-switch { display: inline-flex; padding: 0.25rem; gap: 0.25rem; background: #ECEFEA; border: 1px solid #D2D8CE; border-radius: 10px; } .ds-algo-btn { min-block-size: 2.25rem; padding: 0.375rem 0.875rem; border: 0; border-radius: 6px; background: transparent; color: #4C5866; font-weight: 600; cursor: pointer; } .ds-algo-btn[aria-pressed=\"true\"] { background: #1D4ED8; color: #FFFFFF; }"
+    },
+    {
+      "name": "Edge Cost Pill",
+      "kind": "chip",
+      "refersTo": "button-secondary",
+      "description": "Tabular SVG pill marking link trenching cost and algorithm state.",
+      "html": "<span class=\"ds-cost-pill\">4</span>",
+      "css": ".ds-cost-pill { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 2.25rem; padding: 0.125rem 0.5rem; border: 1.5px solid #095B46; border-radius: 6px; background: #0D7A5F; color: #FFFFFF; font-variant-numeric: tabular-nums; font-weight: 700; }"
+    },
+    {
+      "name": "Step Status Caption Bar",
+      "kind": "card",
+      "refersTo": "button-secondary",
+      "description": "Single-line plain-English explanation anchored beneath the graph canvas.",
+      "html": "<div class=\"ds-caption\">Accept B–D (cost 4): Hub D joins the fiber backbone.</div>",
+      "css": ".ds-caption { padding: 0.5rem 0.75rem; border: 1px solid #D2D8CE; border-radius: 6px; background: #F5F6F3; color: #151C24; font-size: 0.9rem; font-weight: 500; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Architectural Utility Trench Survey",
+    "overview": "GridSpan treats network cost optimization as a clean daylight civil-engineering conduit plan rather than a dark neon node graph. A warm survey-paper canvas (#F5F6F3) anchored by hairline structural borders (#D2D8CE) holds the interactive SVG topology map center stage, while a compact inspector rail and playback dock surface only live data structure mutations and cost savings.\n\nColor carries strict semantic authority across every pixel: cobalt blue marks active shell controls and Prim's chosen starting hub, warm amber marks candidate edges under inspection, emerald green marks committed Minimum Spanning Tree links, and crimson marks cycle or visited-node rejections.",
+    "keyCharacteristics": [
+      "Daylight engineering drafting paper with subtle SVG survey gridlines restricted solely to the graph canvas.",
+      "Zero generic dark-mode glow, gradient text, eyebrow kickers, or shadowed card stacks.",
+      "Self-hosted variable fonts (Schibsted Grotesk and tabular Chivo Mono) bundled offline inside Vite assets.",
+      "Dual-coded graph edge semantics (color + stroke dash/thickness + badge prefix) for color-blind accessibility."
+    ],
+    "rules": [
+      { "name": "The Single-Semantic-Role Rule", "body": "Cobalt controls the interface; amber probes; emerald commits; crimson rejects. No decorative gradients or off-palette accents appear anywhere in the interface.", "section": "colors" },
+      { "name": "The No-Costume Mono Rule", "body": "Chivo Mono is reserved strictly for numeric measurements, node codes, and array indices; all prose, labels, and buttons remain in Schibsted Grotesk.", "section": "typography" },
+      { "name": "The Hairline Partition Rule", "body": "Regions divide cleanly via 1px structural rules instead of nested shadowed cards.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep color and stroke style paired (solid thick emerald for MST, dashed amber for candidate, dotted crimson with × prefix for rejected).",
+      "Do maintain tabular-nums on every weight pill, cost card, and heap row.",
+      "Do clear inline GSAP strokeDasharray/strokeDashoffset properties before step transitions so rapid stepping never leaves partial lines."
+    ],
+    "donts": [
+      "Don't introduce Mapbox tiles, external CDNs, or external font requests.",
+      "Don't add eyebrow kickers, gradient text, side-accent border bars, or extra dashboard telemetry panels.",
+      "Don't animate layout dimensions (width/height) where transforms or SVG stroke properties apply."
+    ]
+  }
+}
