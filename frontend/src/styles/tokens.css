@@ -1,78 +1,119 @@
 @font-face {
-  font-family: "Schibsted Grotesk";
+  font-family: "Bricolage Grotesque";
   font-style: normal;
-  font-weight: 400 800;
+  font-weight: 700 800;
   font-display: swap;
-  src: url("../assets/fonts/schibsted-grotesk-latin-ext.woff2") format("woff2");
+  src: url("../assets/fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
-  font-family: "Schibsted Grotesk";
+  font-family: "Bricolage Grotesque";
   font-style: normal;
-  font-weight: 400 800;
+  font-weight: 700 800;
   font-display: swap;
-  src: url("../assets/fonts/schibsted-grotesk-latin.woff2") format("woff2");
+  src: url("../assets/fonts/bricolage-grotesque-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-  font-family: "Chivo Mono";
+  font-family: "Onest";
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url("../assets/fonts/chivo-mono-latin-ext.woff2") format("woff2");
+  src: url("../assets/fonts/onest-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
-  font-family: "Chivo Mono";
+  font-family: "Onest";
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url("../assets/fonts/chivo-mono-latin.woff2") format("woff2");
+  src: url("../assets/fonts/onest-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("../assets/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("../assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
   color-scheme: light;
 
-  /* Architectural Utility Trench Survey Palette */
-  --surface-paper: #F5F6F3;
-  --surface-panel: #FFFFFF;
-  --surface-subtle: #ECEFEA;
-  --surface-hover: #E3E7DF;
+  /* Daylight Mineral Light-Table 11-Step Neutral Zone Ramp */
+  --zone-0-ink: #181A18;
+  --zone-1-ink-strong: #2F332E;
+  --zone-2-ink-muted: #565952;
+  --zone-3-ink-subtle: #6E7169;
+  --zone-4-edge-idle: #898D83;
+  --zone-5-hairline-strong: #B5AE9E;
+  --zone-6-hairline: #D4CDC0;
+  --zone-7-shell-hover: #E1DCD0;
+  --zone-8-shell-base: #EAE5DB;
+  --zone-9-shell-dock: #EFECE4;
+  --zone-10-rail: #F5F2EA;
+  --zone-11-plate: #FAF8F3;
+  --plate-edge: #EFEAE0;
+  --plate-grid-minor: #E6E0D3;
+  --plate-grid-major: #D5CEBE;
+  --plate-crosshair: #B7AF9C;
 
-  --ink-primary: #151C24;
-  --ink-secondary: #4C5866;
-  --ink-tertiary: #647282;
+  /* Reversed Carbon Control Tokens */
+  --carbon-fill: #181A18;
+  --carbon-hover: #2C302B;
+  --carbon-ink: #FAF8F3;
+  --carbon-border: #3F443E;
 
-  --line-hairline: #D2D8CE;
-  --line-strong: #9AA59A;
-  --grid-minor: #E5E9E0;
-  --grid-major: #D5DBD0;
+  /* Prim's Origin & Frontier Cut Tokens */
+  --origin-fill: #181A18;
+  --origin-stroke: #0B0C0B;
+  --origin-ring: #7C8077;
+  --frontier-stroke: #A16207;
+  --frontier-soft: #FEF7DC;
+  --frontier-ink: #713F12;
+  --frontier-border: #E3C26E;
 
-  --brand-cobalt: #1D4ED8;
-  --brand-cobalt-hover: #1E40AF;
-  --brand-cobalt-soft: #E8EFFD;
+  /* Semantic Algorithm State Inks */
+  --state-candidate-stroke: #C76A08;
+  --state-candidate-trench: #FDE8C4;
+  --state-candidate-ink: #7D3B02;
+  --state-candidate-soft: #FEF3DC;
+  --state-candidate-border: #E5A95D;
 
-  --state-candidate-stroke: #D97706;
-  --state-candidate-ink: #92400E;
-  --state-candidate-soft: #FEF3C7;
+  --state-mst-stroke: #087F5B;
+  --state-mst-core: #6EE7B7;
+  --state-mst-trench: #CBEFE3;
+  --state-mst-deep: #05583F;
+  --state-mst-ink: #065840;
+  --state-mst-soft: #DDF5EC;
+  --state-mst-border: #72C7A9;
 
-  --state-mst-stroke: #0D7A5F;
-  --state-mst-ink: #095B46;
-  --state-mst-soft: #E2F4EE;
+  --state-reject-stroke: #C92A2A;
+  --state-reject-ink: #961919;
+  --state-reject-soft: #FDEBEB;
+  --state-reject-border: #E69A9A;
 
-  --state-reject-stroke: #C81E1E;
-  --state-reject-ink: #991B1B;
-  --state-reject-soft: #FDECEC;
-
-  --edge-idle: #8E9AA7;
+  --spotlight-ring: #181A18;
 
   /* Typography */
-  --font-sans: "Schibsted Grotesk", system-ui, -apple-system, sans-serif;
-  --font-mono: "Chivo Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Bricolage Grotesque", "Onest", system-ui, sans-serif;
+  --font-sans: "Onest", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Radii & Spacing */
   --radius-sm: 6px;
@@ -81,17 +122,18 @@
   --radius-pill: 999px;
 
   /* Motion */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
-  /* Browser UI theming */
-  accent-color: var(--brand-cobalt);
-  scrollbar-color: var(--line-strong) var(--surface-subtle);
+  /* Browser Surface Theming */
+  accent-color: var(--carbon-fill);
+  caret-color: var(--state-candidate-stroke);
+  scrollbar-color: var(--zone-5-hairline-strong) var(--zone-9-shell-dock);
 }
 
 ::selection {
-  background-color: var(--brand-cobalt);
-  color: #FFFFFF;
+  background-color: var(--carbon-fill);
+  color: var(--carbon-ink);
 }
 
 *,
@@ -104,12 +146,18 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--surface-paper);
-  color: var(--ink-primary);
+  background-color: var(--zone-8-shell-base);
+  color: var(--zone-0-ink);
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
 }
 
 button,
@@ -120,7 +168,7 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand-cobalt);
+  outline: 2px solid var(--zone-0-ink);
   outline-offset: 2px;
 }
 
@@ -141,17 +189,36 @@ select {
   white-space: nowrap !important;
 }
 
-/* Native brand-consistent range slider */
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--zone-11-plate);
+  color: var(--zone-0-ink);
+  border: 2px solid var(--zone-0-ink);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+input:not([type="range"]):user-invalid {
+  border-color: var(--state-reject-stroke);
+}
+
+/* Native brand-consistent range slider (Speed control) */
 input[type="range"].speed-slider {
   --slider-track-size: 0.375rem;
-  --slider-thumb-size: 1rem;
-  --slider-track-color: var(--line-hairline);
-  --slider-fill-color: var(--brand-cobalt);
-  --slider-thumb-color: var(--brand-cobalt);
-  --slider-progress: 50%;
+  --slider-thumb-size: 1.0625rem;
+  --slider-track-color: var(--zone-6-hairline);
+  --slider-fill-color: var(--carbon-fill);
+  --slider-thumb-color: var(--zone-11-plate);
+  --slider-progress: 25%;
 
   appearance: none;
-  inline-size: 6.5rem;
+  inline-size: 6.25rem;
   min-block-size: 2.25rem;
   margin: 0;
   padding: 0;
@@ -162,7 +229,7 @@ input[type="range"].speed-slider {
 
 input[type="range"].speed-slider::-webkit-slider-runnable-track {
   block-size: var(--slider-track-size);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: linear-gradient(
     to right,
     var(--slider-fill-color) var(--slider-progress),
@@ -177,34 +244,42 @@ input[type="range"].speed-slider::-webkit-slider-thumb {
   block-size: var(--slider-thumb-size);
   margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
   border-radius: 50%;
-  border: 2px solid var(--surface-panel);
+  border: 2px solid var(--carbon-fill);
   background-color: var(--slider-thumb-color);
-  box-shadow: 0 1px 3px rgb(21 28 36 / 0.25);
+  box-shadow: 0 1px 3px rgb(24 26 24 / 0.22);
 }
 
 input[type="range"].speed-slider::-moz-range-track {
   block-size: var(--slider-track-size);
-  border-radius: 999px;
+  border: 0;
+  border-radius: var(--radius-pill);
   background: var(--slider-track-color);
 }
 
 input[type="range"].speed-slider::-moz-range-progress {
   block-size: var(--slider-track-size);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--slider-fill-color);
 }
 
 input[type="range"].speed-slider::-moz-range-thumb {
   inline-size: var(--slider-thumb-size);
   block-size: var(--slider-thumb-size);
-  border: 2px solid var(--surface-panel);
+  border: 2px solid var(--carbon-fill);
   border-radius: 50%;
   background-color: var(--slider-thumb-color);
 }
 
+input[type="range"].speed-slider:focus-visible,
+input[type="range"].timeline-range:focus-visible {
+  outline: 2px solid var(--zone-0-ink);
+  outline-offset: 3px;
+}
+
 @media (forced-colors: active) {
   :root {
-    --line-hairline: CanvasText;
-    --brand-cobalt: Highlight;
+    --zone-6-hairline: CanvasText;
+    --zone-5-hairline-strong: CanvasText;
+    --carbon-fill: Highlight;
   }
 }

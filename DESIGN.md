@@ -1,34 +1,37 @@
 ---
 name: GridSpan
-description: Architectural Utility Trench Survey visual system for interactive telecom fiber-optic MST optimization
+description: Daylight Mineral Light-Table & Signal Atlas design system for interactive telecom fiber-optic MST optimization
 colors:
-  brand-cobalt: "#1D4ED8"
-  brand-cobalt-hover: "#1E40AF"
-  brand-cobalt-soft: "#E8EFFD"
-  surface-paper: "#F5F6F3"
-  surface-panel: "#FFFFFF"
-  surface-subtle: "#ECEFEA"
-  ink-primary: "#151C24"
-  ink-secondary: "#4C5866"
-  line-hairline: "#D2D8CE"
-  state-candidate: "#D97706"
-  state-mst: "#0D7A5F"
-  state-reject: "#C81E1E"
+  carbon-fill: "#181A18"
+  carbon-hover: "#2C302B"
+  carbon-ink: "#FAF8F3"
+  shell-base: "#EAE5DB"
+  shell-dock: "#EFECE4"
+  shell-rail: "#F5F2EA"
+  surface-plate: "#FAF8F3"
+  ink-primary: "#181A18"
+  ink-muted: "#565952"
+  hairline: "#D4CDC0"
+  hairline-strong: "#B5AE9E"
+  state-candidate: "#C76A08"
+  state-mst: "#087F5B"
+  state-reject: "#C92A2A"
+  frontier-ochre: "#A16207"
 typography:
   display:
-    fontFamily: "Schibsted Grotesk, system-ui, -apple-system, sans-serif"
+    fontFamily: "Bricolage Grotesque, Onest, system-ui, sans-serif"
     fontSize: "1.25rem"
-    fontWeight: 700
-    lineHeight: 1.2
+    fontWeight: 800
+    lineHeight: 1.15
     letterSpacing: "-0.02em"
   body:
-    fontFamily: "Schibsted Grotesk, system-ui, -apple-system, sans-serif"
+    fontFamily: "Onest, system-ui, -apple-system, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: "0em"
   label:
-    fontFamily: "Chivo Mono, ui-monospace, SFMono-Regular, monospace"
+    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, monospace"
     fontSize: "0.8125rem"
     fontWeight: 600
     lineHeight: 1.4
@@ -46,116 +49,122 @@ spacing:
   xl: "20px"
 components:
   button-primary:
-    backgroundColor: "{colors.brand-cobalt}"
-    textColor: "{colors.surface-panel}"
+    backgroundColor: "{colors.carbon-fill}"
+    textColor: "{colors.carbon-ink}"
     rounded: "{rounded.sm}"
-    padding: "8px 17px"
+    padding: "7px 17px"
   button-primary-hover:
-    backgroundColor: "{colors.brand-cobalt-hover}"
+    backgroundColor: "{colors.carbon-hover}"
   button-secondary:
-    backgroundColor: "{colors.surface-panel}"
+    backgroundColor: "{colors.surface-plate}"
     textColor: "{colors.ink-primary}"
     rounded: "{rounded.sm}"
-    padding: "8px 13px"
+    padding: "7px 13px"
   algo-tab-active:
-    backgroundColor: "{colors.brand-cobalt}"
-    textColor: "{colors.surface-panel}"
+    backgroundColor: "{colors.carbon-fill}"
+    textColor: "{colors.carbon-ink}"
     rounded: "{rounded.sm}"
-    padding: "6px 14px"
+    padding: "5px 15px"
 ---
 
 # Design System: GridSpan
 
 ## Overview
 
-**Creative North Star: "Architectural Utility Trench Survey"**
+**Creative North Star: "Daylight Mineral Light-Table & Signal Atlas"**
 
-GridSpan treats network cost optimization as a clean daylight civil-engineering conduit plan rather than a dark neon node graph. A warm survey-paper canvas (`#F5F6F3`) anchored by hairline structural borders (`#D2D8CE`) holds the interactive SVG topology map center stage, while a compact inspector rail and playback dock surface only live data structure mutations and cost savings.
+GridSpan treats network cost optimization as a single unified daylight engineering light-table rather than a generic dark-blue dashboard framing a bright map. An eleven-step mineral neutral ramp connects the outer shell (`#EAE5DB`), top bar and playback dock (`#EFECE4`), right inspector rail (`#F5F2EA`), and pure-SVG drafting plate (`#FAF8F3`) through `1px` registration hairlines (`#D4CDC0`).
 
-Color carries strict semantic authority across every pixel: cobalt blue marks active shell controls and Prim's chosen starting hub, warm amber marks candidate edges under inspection, emerald green marks committed Minimum Spanning Tree links, and crimson marks cycle or visited-node rejections.
+Interactive authority sits in reversed Obsidian Carbon plates (`#181A18`), while saturated color carries strict algorithmic meaning: Solar Amber (`#C76A08`) probes candidate edges and `decrease_key` relaxations, Ochre (`#A16207`) marks Prim's queued heap frontier, Viridian Emerald (`#087F5B`) commits Minimum Spanning Tree conduits, Signal Crimson (`#C92A2A`) flags rejected cycles or visited hubs, and Kruskal's Disjoint-Set clusters carry distinct high-contrast ring swatches across both map hubs and pinned inspector chips.
 
 **Key Characteristics:**
-- Daylight engineering drafting paper with subtle SVG survey gridlines restricted solely to the graph canvas.
-- Zero generic dark-mode glow, gradient text, eyebrow kickers, or shadowed card stacks.
-- Self-hosted variable fonts (`Schibsted Grotesk` and tabular `Chivo Mono`) bundled offline inside Vite assets.
-- Dual-coded graph edge semantics (color + stroke dash/thickness + badge prefix) for color-blind accessibility.
+- Unified warm mineral daylight surface across chrome, playback dock, inspector rail, and SVG canvas with zero generic dark-navy outer shell.
+- Reversed Obsidian Carbon active controls (`Play`, segmented algorithm switch, Prim's `START` origin hub) with zero decorative gradients, eyebrow kickers, or side-stripe bars.
+- Self-hosted offline `.woff2` fonts (`Bricolage Grotesque`, `Onest`, tabular `JetBrains Mono`) bundled directly by Vite.
+- Speed-synchronized GSAP 3.15 choreography (`DrawSVGPlugin`, `MotionPathPlugin`, `MorphSVGPlugin`, `Flip`) honoring `prefers-reduced-motion`.
 
 ## Colors
 
-The palette balances warm architectural paper against high-contrast carbon ink and distinct state colors that never collide across candidate, accepted, and rejected edges.
+The palette anchors all structural surfaces in warm stone-linen tones and high-contrast carbon ink, reserving saturated chromatic hues exclusively for algorithmic state and cluster membership.
 
 ### Primary
-- **Cobalt Signal** (`#1D4ED8`): Owns primary CTA (`Play` / `Replay`), active algorithm toggle (`Prim's` / `Kruskal's`), and Prim's `START` hub indicator ring.
-- **Cobalt Deep** (`#1E40AF`): Hover state for primary buttons and border stroke around Prim's start hub.
+- **Obsidian Carbon** (`#181A18`): Reversed primary transport CTA (`Play` / `Pause` / `Replay`), active segmented algorithm switch capsule, active canvas tool button, and Prim's `START` hub indicator.
+- **Graphite Hover** (`#2C302B`): Hover state for reversed carbon controls.
 
 ### Secondary
-- **Emerald Conduit** (`#0D7A5F`): Committed MST fiber backbone lines, visited hubs, and resultant MST cost highlight (`#095B46` text over `#E2F4EE` tint).
-- **Amber Probe** (`#D97706`): Candidate edge actively being relaxed or popped (`#92400E` text over `#FEF3C7` tint).
+- **Viridian Emerald** (`#087F5B`): Committed MST fiber backbone conduits, resultant MST cost tile (`#065840` text over `#DDF5EC` tint), savings gauge, and completion markers.
+- **Solar Amber** (`#C76A08`): Active candidate link under evaluation, optical signal probe pulse, and `decrease_key` route handoff (`#7D3B02` ink over `#FEF3DC` tint).
 
 ### Tertiary
-- **Crimson Reject** (`#C81E1E`): Briefly flashes rejected links that form cycles or revisit connected hubs (`#991B1B` text over `#FDECEC` tint).
+- **Signal Crimson** (`#C92A2A`): Rejected cycle or already-visited links (`#961919` ink over `#FDEBEB` tint), micro-shake fault flash, and `×` prefix pills.
+- **Frontier Ochre** (`#A16207`): Prim's queued Min-Heap frontier links and `k=X` priority badges (`#713F12` ink over `#FEF7DC` tint).
 
 ### Neutral
-- **Survey Paper** (`#F5F6F3`): Primary workspace background and SVG canvas ground.
-- **Drafting White** (`#FFFFFF`): Top bar, playback dock, inspector rail, and cost pills.
-- **Carbon Slate** (`#151C24`): Primary headings, body copy, and node identifiers.
-- **Survey Muted** (`#4C5866`): Secondary captions, table headers, and idle node strokes.
-- **Structural Hairline** (`#D2D8CE`): 1px structural dividers separating workspace zones.
+- **Shell Stone Base** (`#EAE5DB`): Application root ground and segmented track recesses.
+- **Dock Linen** (`#EFECE4`): Top bar, playback dock, and pinned Disjoint-Set bar.
+- **Inspector Ivory** (`#F5F2EA`): Right-side live data structure rail.
+- **Drafting Plate** (`#FAF8F3`): Pure-SVG topology light-table canvas and secondary button fill.
+- **Ink Muted** (`#565952`): Secondary captions, column headers, and canvas helper hint.
+- **Registration Hairline** (`#D4CDC0`): `1px` structural dividers separating workspace zones.
 
-**The Single-Semantic-Role Rule.** Cobalt controls the interface; amber probes; emerald commits; crimson rejects. No decorative gradients or off-palette accents appear anywhere in the interface.
+**The Single-Semantic-Role Rule.** Obsidian Carbon governs controls; amber probes; ochre queues the frontier; emerald commits the MST; crimson rejects cycles. Structural chrome carries no decorative saturation.
 
 ## Typography
 
-**Display Font:** `Schibsted Grotesk` (self-hosted `.woff2`, 700 weight for headings)
-**Body Font:** `Schibsted Grotesk` (400–600 weight, unitless 1.5 line-height)
-**Label/Mono Font:** `Chivo Mono` (self-hosted `.woff2`, `font-variant-numeric: tabular-nums`)
+**Display Font:** `Bricolage Grotesque` (self-hosted `.woff2`, 700–800 weight for application title)
+**Body Font:** `Onest` (400–700 weight, unitless 1.5 line-height for controls and captions)
+**Label/Mono Font:** `JetBrains Mono` (`font-variant-numeric: tabular-nums`)
 
-**Character:** Nordic/Swiss humanist grotesk clarity for UI controls and plain-English step captions, paired with `Chivo Mono` strictly for edge weights, node IDs, heap indices, and cost figures so numbers never jitter during live playback.
+**Character:** Humanist geometric clarity (`Onest`) keeps controls and plain-English step explanations effortless to scan during live screen-share, while `JetBrains Mono` locks edge weights, node IDs, `_pos[]` indices, and `operationSummary` tokens onto crisp tabular baselines.
 
 ### Hierarchy
-- **Display** (`700`, `clamp(1.125rem, 1.02rem + 0.35vw, 1.25rem)`, `1.2`): Product title (`GridSpan`) in top bar.
-- **Title** (`700`, `0.875rem`, `1.4`): Inspector section headings (`Network Cost Summary`, `Indexed Binary Min-Heap`).
-- **Body** (`400–500`, `0.9rem–1rem`, `1.4–1.5`): Single-line step explanation caption and helper hints.
-- **Tabular Data** (`600–700`, `0.75rem–1.5rem`, `tabular-nums`): Cost summary totals, graph weights, and live DS tables.
+- **Display** (`800`, `clamp(1.15rem, 1.05rem + 0.32vw, 1.3rem)`, `1.15`): Product title (`GridSpan`) in top bar.
+- **Title** (`700`, `0.875rem`, `1.4`): Inspector section headings (`Network Cost Summary`, `Indexed Binary Min-Heap`, `Disjoint Set Components`).
+- **Body** (`400–600`, `0.875rem–1rem`, `1.38–1.5`): Plain-English step caption and control labels.
+- **Tabular Data** (`600–700`, `0.72rem–1.4375rem`, `tabular-nums`): Cost totals, edge weight pills, timeline step badge, `operationSummary` chip, and DS rows.
 
-**The No-Costume Mono Rule.** `Chivo Mono` is reserved strictly for numeric measurements, node codes, and array indices; all prose, labels, and buttons remain in `Schibsted Grotesk`.
+**The No-Costume Mono Rule.** `JetBrains Mono` appears strictly on numeric measurements, node codes, array indices, and DS operation tokens; prose and control labels remain in `Onest`.
 
 ## Layout
 
-Desktop (`>= 1024px`) locks to `100dvh` as a two-row grid (`auto` top bar + `minmax(0, 1fr)` workspace split into a flexible left canvas/playback column and a `22.5rem` right inspector rail). Tablet and mobile (`< 1024px`) reflow vertically (`TopBar -> GraphCanvas -> PlaybackBar -> InspectorPanel`) without horizontal overflow.
+Desktop (`>= 1024px`) fills `100dvh` as a two-row grid (`auto` top bar + `minmax(0, 1fr)` workspace split into a flexible left canvas/playback column and a `24.5rem` right inspector rail). In Kruskal's mode, `Disjoint Set Components` stays pinned at the top of the inspector while `Sorted Edges (MergeSort)` scrolls independently below. Below `1024px`, the layout stacks vertically (`TopBar -> GraphCanvas -> PlaybackBar -> InspectorPanel`) without horizontal overflow.
 
 ## Elevation & Depth
 
-GridSpan is flat-by-default. Structural hierarchy uses `1px solid #D2D8CE` hairline dividers and subtle background shifts (`#F5F6F3` vs `#FFFFFF`) rather than drop shadows. Only floating canvas overlays (`.canvas-toolbar` and `.inline-editor-popover`) carry a restrained soft shadow (`0 10px 28px rgb(21 28 36 / 0.14)`).
+GridSpan is flat-by-default across all structural workspace zones, separating regions exclusively via `1px solid #D4CDC0` hairlines and stepped mineral tones (`#EAE5DB`, `#EFECE4`, `#F5F2EA`, `#FAF8F3`). Only floating overlays (`.canvas-toolbar`, `.canvas-legend`, `.studio-select-popover`, and `dialog.inline-editor-dialog`) carry soft ambient shadows (`0 6px 18px rgb(24 26 24 / 0.08)` to `0 18px 42px rgb(24 26 24 / 0.2)`).
 
-**The Hairline Partition Rule.** Regions divide cleanly via 1px structural rules instead of nested shadowed cards.
+**The Hairline Partition Rule.** Workspace zones divide via `1px` structural hairlines rather than nested drop-shadow cards.
 
 ## Shapes
 
-Compact architectural radii (`6px` on buttons, inputs, and cost pills; `10px–12px` on toolbars and popovers; `999px` strictly on small status tags and step badges).
+Compact architectural radii (`6px` on buttons, inputs, weight pills, and cost cells; `10px` on toolbars, algorithm switch, and popovers; `999px` strictly on status tags, step badges, and timeline scrubber ticks).
 
 ## Components
 
 ### Buttons
-- **Shape:** Subtle rectangular radius (`6px`), minimum touch/target block-size `2.5rem` (`40px`) on primary transport controls.
-- **Primary:** Solid `#1D4ED8` fill with `#FFFFFF` label (`Play`, `Pause`, `Replay`).
-- **Secondary:** `#FFFFFF` fill, `1px solid #D2D8CE` border, subtle `#ECEFEA` hover state, `scale(0.97)` press feedback (`120ms cubic-bezier(0.23, 1, 0.32, 1)`).
+- **Shape:** Compact rectangular radius (`6px`), minimum block-size `2.375rem` on primary transport controls.
+- **Primary:** Reversed Obsidian Carbon (`#181A18`) fill with `#FAF8F3` label (`Play`, `Pause`, `Replay`).
+- **Secondary:** `#FAF8F3` fill, `1px solid #B5AE9E` border, `#E1DCD0` hover state, `scale(0.97)` active press (`120ms cubic-bezier(0.22, 1, 0.36, 1)`).
 
-### Segmented Algorithm Switch
-- **Style:** `#ECEFEA` pill track (`10px` radius) housing `Prim's` and `Kruskal's` toggle buttons with `aria-pressed`.
+### TopBar StudioSelect Popovers
+- **Style:** Native `[popover="auto"]` top-layer listbox triggers (`Grid`, `Start Hub`) anchored cleanly to their button, displaying two-line preset metadata, keyboard arrow navigation, and `@starting-style` + `allow-discrete` entry/exit transitions.
 
-### Graph Canvas & Weight Pills
-- **Style:** Pure local SVG (`viewBox="0 0 1000 620"`) with automatic collision-free midpoint placement for edge cost pills (`38x25` rounded pills, `#FFFFFF` idle -> `#FEF3C7` candidate -> `#0D7A5F` MST -> `#FDECEC` rejected).
-- **Motion:** GSAP animates candidate dash offsets, emerald `strokeDashoffset` MST draw-in, crimson reject micro-shake, and completion fade-out (`opacity: 0.08`) of all unused edges, honoring `prefers-reduced-motion`.
+### Semantic Event Timeline Scrubber
+- **Style:** Native `<input type="range">` layered over a calibrated track holding proportional event tick marks (`accept` emerald, `decrease_key` amber, `reject` crimson, `component_jump` violet) with a synchronized fill bar.
+
+### Graph Canvas & Algorithmic Overlays
+- **Style:** Pure local SVG (`viewBox="0 0 1000 620"`) with curved quadratic Bezier conduits, collision-avoiding weight pills, Prim's dashed frontier links and `k=X` hub badges, Kruskal's deterministic DSU cluster rings, and bidirectional hover spotlighting from inspector rows.
+- **Motion:** Speed-scaled GSAP 3.15 timelines (`computeStepMotionTiming(speed)`) coordinate candidate `MotionPathPlugin` probes, `decrease_key` route handoffs, directional `DrawSVGPlugin` MST draws, `reject` micro-shakes, and completion optical packet waves, collapsing spatial motion under `prefers-reduced-motion`.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep color and stroke style paired (solid thick emerald for MST, dashed amber for candidate, dotted crimson with `×` prefix for rejected).
-- **Do** maintain `tabular-nums` on every weight pill, cost card, and heap row.
-- **Do** clear inline GSAP `strokeDasharray`/`strokeDashoffset` properties before step transitions so rapid stepping never leaves partial lines.
+- **Do** keep shell surfaces inside the unified daylight mineral ramp (`#EAE5DB` to `#FAF8F3`) and reserve saturated inks strictly for algorithmic states.
+- **Do** keep color and stroke pattern dual-coded (solid double-sheath emerald for MST, dashed amber for candidate, dotted ochre for frontier, dashed crimson with `×` pill for rejected).
+- **Do** keep `Disjoint Set Components` pinned above the scrollable `Sorted Edges` table in Kruskal's mode.
+- **Do** scale GSAP step durations to playback `speed` and keep entrance choreography visible (`opacity: 1`) from frame 0.
 
 ### Don't:
-- **Don't** introduce Mapbox tiles, external CDNs, or external font requests.
-- **Don't** add eyebrow kickers, gradient text, side-accent border bars, or extra dashboard telemetry panels.
-- **Don't** animate layout dimensions (`width`/`height`) where transforms or SVG stroke properties apply.
+- **Don't** reintroduce a dark-navy outer shell, generic blue SaaS chrome, Mapbox tiles, or external font/CDN requests.
+- **Don't** add eyebrow kickers, gradient text, side-accent border bars, unicode emoji icon stand-ins, or `"sample"` text inside numeric percentage pills.
+- **Don't** overload `Select` node click in Prim's to change the start hub without explicit `Set Start` mode, Shift+Click, or the popover's `Set as Prim's Start Hub` button.

@@ -1,5 +1,8 @@
+import { useMemo, useRef } from "react";
+import { Flip, gsap, prefersReducedMotion, useGSAP } from "../lib/gsapSetup";
 import { AlgorithmId, PresetGrid } from "../types/mst";
 import { GridBrandIcon } from "./Icons";
+import { StudioSelect, StudioSelectOption } from "./StudioSelect";
 
 interface TopBarProps {
   algorithm: AlgorithmId;
@@ -22,6 +25,62 @@ export function TopBar({
   startNodeId,
   onStartNodeChange,
 }: TopBarProps) {
+  const switchRef = useRef<HTMLDivElement>(null);
+  const flipStateRef = useRef<ReturnType<typeof Flip.getState> | null>(null);
+
+  function selectAlgorithm(nextAlgo: AlgorithmId) {
+    if (nextAlgo === algorithm) return;
+    if (switchRef.current && !prefersReducedMotion()) {
+      const pill = switchRef.current.querySelector(".algo-btn-pill");
+      if (pill) {
+        flipStateRef.current = Flip.getState(pill);
+      }
+    }
+    onAlgorithmChange(nextAlgo);
+  }
+
+  useGSAP(
+    () => {
+      const state = flipStateRef.current;
+      flipStateRef.current = null;
+      if (!state || prefersReducedMotion() || !switchRef.current) return;
+      const pill = switchRef.current.querySelector(".algo-btn-pill");
+      if (!pill) return;
+      gsap.killTweensOf(pill);
+      Flip.from(state, {
+        targets: pill,
+        duration: 0.24,
+        ease: "power3.inOut",
+      });
+    },
+    { scope: switchRef, dependencies: [algorithm] },
+  );
+
+  const presetOptions = useMemo<StudioSelectOption[]>(() => {
+    const opts: StudioSelectOption[] = presets.map((p) => ({
+      value: p.id,
+      label: p.name,
+      sublabel: p.subtitle,
+    }));
+    if (selectedPresetId === "custom") {
+      opts.push({
+        value: "custom",
+        label: "Custom Grid",
+        sublabel: "Edited live topology",
+      });
+    }
+    return opts;
+  }, [presets, selectedPresetId]);
+
+  const startHubOptions = useMemo<StudioSelectOption[]>(
+    () =>
+      nodes.map((node) => ({
+        value: node.id,
+        label: `${node.id} — ${node.label}`,
+      })),
+    [nodes],
+  );
+
   return (
     <header className="top-bar">
       <div className="brand-group">
@@ -29,66 +88,57 @@ export function TopBar({
           <GridBrandIcon />
         </span>
         <div>
-          <h1 className="brand-title">GridSpan</h1>
+          <h1 className="brand-title" translate="no">
+            GridSpan
+          </h1>
           <p className="brand-domain">Telecom Fiber-Optic MST Optimizer</p>
         </div>
       </div>
 
       <div className="top-controls">
-        <div className="algo-switch" role="group" aria-label="MST Algorithm">
+        <div ref={switchRef} className="algo-switch" role="group" aria-label="MST Algorithm">
           <button
             type="button"
             className="algo-btn"
             aria-pressed={algorithm === "prims"}
-            onClick={() => onAlgorithmChange("prims")}
+            onClick={() => selectAlgorithm("prims")}
           >
-            Prim&apos;s
+            {algorithm === "prims" ? (
+              <span className="algo-btn-pill" data-flip-id="algo-active-pill" aria-hidden="true" />
+            ) : null}
+            <span>Prim&apos;s</span>
           </button>
           <button
             type="button"
             className="algo-btn"
             aria-pressed={algorithm === "kruskals"}
-            onClick={() => onAlgorithmChange("kruskals")}
+            onClick={() => selectAlgorithm("kruskals")}
           >
-            Kruskal&apos;s
+            {algorithm === "kruskals" ? (
+              <span className="algo-btn-pill" data-flip-id="algo-active-pill" aria-hidden="true" />
+            ) : null}
+            <span>Kruskal&apos;s</span>
           </button>
         </div>
 
-        <label className="control-field" htmlFor="preset-select">
-          <span className="control-label">Grid</span>
-          <select
-            id="preset-select"
-            className="select-control"
-            value={selectedPresetId}
-            onChange={(e) => onPresetChange(e.target.value)}
-          >
-            {presets.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.name}
-              </option>
-            ))}
-            {selectedPresetId === "custom" ? (
-              <option value="custom">Custom Grid</option>
-            ) : null}
-          </select>
-        </label>
+        <StudioSelect
+          id="preset-select"
+          label="Grid"
+          value={selectedPresetId}
+          options={presetOptions}
+          onChange={onPresetChange}
+        />
 
         {algorithm === "prims" ? (
-          <label className="control-field" htmlFor="start-hub-select">
-            <span className="control-label">Start Hub</span>
-            <select
-              id="start-hub-select"
-              className="select-control tabular"
-              value={startNodeId}
-              onChange={(e) => onStartNodeChange(e.target.value)}
-            >
-              {nodes.map((node) => (
-                <option key={node.id} value={node.id}>
-                  {node.id} — {node.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <StudioSelect
+            id="start-hub-select"
+            label="Start Hub"
+            value={startNodeId}
+            options={startHubOptions}
+            onChange={onStartNodeChange}
+            compact
+            tabular
+          />
         ) : null}
       </div>
     </header>

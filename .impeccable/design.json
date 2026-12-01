@@ -1,46 +1,47 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-01T13:05:00+05:30",
+  "generatedAt": "2026-12-01T18:36:00+05:30",
   "title": "Design System: GridSpan",
   "extensions": {
     "colorMeta": {
-      "brand-cobalt": {
+      "carbon-fill": {
         "role": "primary",
-        "displayName": "Cobalt Signal",
-        "canonical": "#1D4ED8",
-        "tonalRamp": ["#0B1D51", "#13318A", "#1D4ED8", "#3B6CE6", "#6B92EE", "#A5BDF6", "#D4E1FB", "#E8EFFD"]
+        "displayName": "Obsidian Carbon",
+        "canonical": "#181A18",
+        "tonalRamp": ["#0B0C0B", "#181A18", "#2C302B", "#464B44", "#6E7169", "#9B9E96", "#CFC8B8", "#FAF8F3"]
       },
       "state-mst": {
         "role": "secondary",
-        "displayName": "Emerald Conduit",
-        "canonical": "#0D7A5F",
-        "tonalRamp": ["#042E24", "#07503E", "#0D7A5F", "#1B9C7C", "#42BA9C", "#7CD4BD", "#B8EAE0", "#E2F4EE"]
+        "displayName": "Viridian Emerald",
+        "canonical": "#087F5B",
+        "tonalRamp": ["#033828", "#05583F", "#087F5B", "#169B74", "#3BB995", "#6EE7B7", "#B8EEDD", "#DDF5EC"]
       },
       "state-candidate": {
         "role": "tertiary",
-        "displayName": "Amber Probe",
-        "canonical": "#D97706",
-        "tonalRamp": ["#452102", "#783B04", "#B45309", "#D97706", "#F59E0B", "#FBBF24", "#FDE68A", "#FEF3C7"]
+        "displayName": "Solar Amber",
+        "canonical": "#C76A08",
+        "tonalRamp": ["#4A2302", "#7D3B02", "#A35205", "#C76A08", "#E5871B", "#F3AE52", "#FDE8C4", "#FEF3DC"]
       },
-      "surface-paper": {
+      "shell-base": {
         "role": "neutral",
-        "displayName": "Survey Paper",
-        "canonical": "#F5F6F3",
-        "tonalRamp": ["#151C24", "#323C47", "#4C5866", "#76828E", "#A9B2AA", "#D2D8CE", "#ECEFEA", "#F5F6F3"]
+        "displayName": "Mineral Stone",
+        "canonical": "#EAE5DB",
+        "tonalRamp": ["#181A18", "#565952", "#898D83", "#B5AE9E", "#D4CDC0", "#EAE5DB", "#EFECE4", "#FAF8F3"]
       }
     },
     "typographyMeta": {
       "display": { "displayName": "Display Title", "purpose": "Top bar GridSpan application identity." },
-      "body": { "displayName": "Body & Captions", "purpose": "Single-line plain-English algorithm explanations and controls." },
-      "label": { "displayName": "Tabular Numerals", "purpose": "Edge weights, hub codes, heap indices, and cost figures." }
+      "body": { "displayName": "Body & Captions", "purpose": "Single-line plain-English algorithm explanations and UI controls." },
+      "label": { "displayName": "Tabular Numerals", "purpose": "Edge weights, hub codes, _pos[] indices, cost figures, and operationSummary chips." }
     },
     "shadows": [
-      { "name": "toolbar-float", "value": "0 2px 10px rgb(21 28 36 / 0.06)", "purpose": "Subtle lift for floating SVG mode toolbar." },
-      { "name": "popover-float", "value": "0 10px 28px rgb(21 28 36 / 0.14)", "purpose": "Inline weight and hub editor popover." }
+      { "name": "toolbar-float", "value": "0 6px 18px rgb(24 26 24 / 0.08)", "purpose": "Subtle elevation for floating canvas toolbar and legend." },
+      { "name": "popover-float", "value": "0 12px 32px rgb(24 26 24 / 0.14)", "purpose": "Top-layer StudioSelect listbox popover." },
+      { "name": "dialog-float", "value": "0 18px 42px rgb(24 26 24 / 0.2)", "purpose": "Inline hub and conduit cost editor <dialog>." }
     ],
     "motion": [
-      { "name": "ease-out", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Responsive UI button press and state feedback." },
-      { "name": "ease-in-out", "value": "cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "On-screen smooth state transitions." }
+      { "name": "ease-out", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Responsive UI button press, popover entry, and state feedback." },
+      { "name": "ease-in-out", "value": "cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "On-screen morphing and segmented switch motion." }
     ],
     "breakpoints": [
       { "name": "sm", "value": "640px" },
@@ -52,9 +53,9 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Primary transport action (Play, Pause, Replay).",
+      "description": "Reversed Obsidian Carbon primary transport action (Play, Pause, Replay).",
       "html": "<button type=\"button\" class=\"ds-btn-primary\">Play</button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-block-size: 2.5rem; padding: 0.5rem 1.0625rem; border: 1px solid #1D4ED8; border-radius: 6px; background: #1D4ED8; color: #FFFFFF; font-weight: 600; cursor: pointer; transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-primary:hover { background: #1E40AF; } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }"
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-block-size: 2.375rem; padding: 0.4375rem 1.0625rem; border: 1px solid #181A18; border-radius: 6px; background: #181A18; color: #FAF8F3; font-weight: 600; cursor: pointer; transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover { background: #2C302B; } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid #181A18; outline-offset: 2px; }"
     },
     {
       "name": "Secondary Button",
@@ -62,15 +63,15 @@
       "refersTo": "button-secondary",
       "description": "Step Back, Step Forward, and Reset playback controls.",
       "html": "<button type=\"button\" class=\"ds-btn-secondary\">Forward</button>",
-      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; min-block-size: 2.5rem; padding: 0.5rem 0.8125rem; border: 1px solid #D2D8CE; border-radius: 6px; background: #FFFFFF; color: #151C24; font-weight: 600; cursor: pointer; transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-secondary:hover { background: #ECEFEA; border-color: #9AA59A; } .ds-btn-secondary:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }"
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; min-block-size: 2.375rem; padding: 0.4375rem 0.8125rem; border: 1px solid #B5AE9E; border-radius: 6px; background: #FAF8F3; color: #181A18; font-weight: 600; cursor: pointer; transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-secondary:hover { background: #E1DCD0; border-color: #565952; } .ds-btn-secondary:focus-visible { outline: 2px solid #181A18; outline-offset: 2px; }"
     },
     {
       "name": "Algorithm Segmented Switch",
       "kind": "nav",
       "refersTo": "algo-tab-active",
-      "description": "Top switch toggling between Prim's and Kruskal's traces.",
+      "description": "Top switch toggling between Prim's and Kruskal's traces with GSAP Flip capsule.",
       "html": "<div class=\"ds-algo-switch\"><button class=\"ds-algo-btn\" aria-pressed=\"true\">Prim's</button><button class=\"ds-algo-btn\" aria-pressed=\"false\">Kruskal's</button></div>",
-      "css": ".ds-algo-switch { display: inline-flex; padding: 0.25rem; gap: 0.25rem; background: #ECEFEA; border: 1px solid #D2D8CE; border-radius: 10px; } .ds-algo-btn { min-block-size: 2.25rem; padding: 0.375rem 0.875rem; border: 0; border-radius: 6px; background: transparent; color: #4C5866; font-weight: 600; cursor: pointer; } .ds-algo-btn[aria-pressed=\"true\"] { background: #1D4ED8; color: #FFFFFF; }"
+      "css": ".ds-algo-switch { display: inline-flex; padding: 0.25rem; gap: 0.25rem; background: #EAE5DB; border: 1px solid #D4CDC0; border-radius: 10px; } .ds-algo-btn { min-block-size: 2.125rem; padding: 0.3125rem 0.9375rem; border: 0; border-radius: 6px; background: transparent; color: #565952; font-weight: 600; cursor: pointer; } .ds-algo-btn[aria-pressed=\"true\"] { background: #181A18; color: #FAF8F3; }"
     },
     {
       "name": "Edge Cost Pill",
@@ -78,40 +79,41 @@
       "refersTo": "button-secondary",
       "description": "Tabular SVG pill marking link trenching cost and algorithm state.",
       "html": "<span class=\"ds-cost-pill\">4</span>",
-      "css": ".ds-cost-pill { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 2.25rem; padding: 0.125rem 0.5rem; border: 1.5px solid #095B46; border-radius: 6px; background: #0D7A5F; color: #FFFFFF; font-variant-numeric: tabular-nums; font-weight: 700; }"
+      "css": ".ds-cost-pill { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 2.25rem; padding: 0.125rem 0.5rem; border: 1.5px solid #05583F; border-radius: 6px; background: #087F5B; color: #FFFFFF; font-variant-numeric: tabular-nums; font-weight: 700; }"
     },
     {
-      "name": "Step Status Caption Bar",
+      "name": "Step Operation & Caption Bar",
       "kind": "card",
       "refersTo": "button-secondary",
-      "description": "Single-line plain-English explanation anchored beneath the graph canvas.",
-      "html": "<div class=\"ds-caption\">Accept B–D (cost 4): Hub D joins the fiber backbone.</div>",
-      "css": ".ds-caption { padding: 0.5rem 0.75rem; border: 1px solid #D2D8CE; border-radius: 6px; background: #F5F6F3; color: #151C24; font-size: 0.9rem; font-weight: 500; }"
+      "description": "Operation token chip paired with plain-English explanation anchored beneath the graph canvas.",
+      "html": "<div class=\"ds-caption\"><code class=\"ds-op-chip\">decrease_key(C, 11 -> 9)</code> Relax B–C (cost 9 &lt; 11): decrease_key updates Hub C in O(log V).</div>",
+      "css": ".ds-caption { display: flex; align-items: center; gap: 0.5rem; padding: 0.4375rem 0.75rem; border: 1px solid #E5A95D; border-radius: 6px; background: #FEF3DC; color: #181A18; font-size: 0.875rem; font-weight: 500; } .ds-op-chip { padding: 0.125rem 0.4375rem; border-radius: 4px; background: #FDE8C4; border: 1px solid #E5A95D; color: #7D3B02; font-size: 0.725rem; font-weight: 700; }"
     }
   ],
   "narrative": {
-    "northStar": "Architectural Utility Trench Survey",
-    "overview": "GridSpan treats network cost optimization as a clean daylight civil-engineering conduit plan rather than a dark neon node graph. A warm survey-paper canvas (#F5F6F3) anchored by hairline structural borders (#D2D8CE) holds the interactive SVG topology map center stage, while a compact inspector rail and playback dock surface only live data structure mutations and cost savings.\n\nColor carries strict semantic authority across every pixel: cobalt blue marks active shell controls and Prim's chosen starting hub, warm amber marks candidate edges under inspection, emerald green marks committed Minimum Spanning Tree links, and crimson marks cycle or visited-node rejections.",
+    "northStar": "Daylight Mineral Light-Table & Signal Atlas",
+    "overview": "GridSpan treats network cost optimization as a single unified daylight engineering light-table rather than a generic dark-blue dashboard framing a bright map. An eleven-step mineral neutral ramp connects the outer shell (#EAE5DB), top bar and playback dock (#EFECE4), right inspector rail (#F5F2EA), and pure-SVG drafting plate (#FAF8F3) through 1px registration hairlines (#D4CDC0).\n\nInteractive authority sits in reversed Obsidian Carbon plates (#181A18), while saturated color carries strict algorithmic meaning: Solar Amber (#C76A08) probes candidate edges and decrease_key relaxations, Ochre (#A16207) marks Prim's queued heap frontier, Viridian Emerald (#087F5B) commits Minimum Spanning Tree conduits, Signal Crimson (#C92A2A) flags rejected cycles or visited hubs, and Kruskal's Disjoint-Set clusters carry distinct high-contrast ring swatches across both map hubs and pinned inspector chips.",
     "keyCharacteristics": [
-      "Daylight engineering drafting paper with subtle SVG survey gridlines restricted solely to the graph canvas.",
-      "Zero generic dark-mode glow, gradient text, eyebrow kickers, or shadowed card stacks.",
-      "Self-hosted variable fonts (Schibsted Grotesk and tabular Chivo Mono) bundled offline inside Vite assets.",
-      "Dual-coded graph edge semantics (color + stroke dash/thickness + badge prefix) for color-blind accessibility."
+      "Unified warm mineral daylight surface across chrome, playback dock, inspector rail, and SVG canvas with zero generic dark-navy outer shell.",
+      "Reversed Obsidian Carbon active controls (Play, segmented algorithm switch, Prim's START origin hub) with zero decorative gradients, eyebrow kickers, or side-stripe bars.",
+      "Self-hosted offline .woff2 fonts (Bricolage Grotesque, Onest, tabular JetBrains Mono) bundled directly by Vite.",
+      "Speed-synchronized GSAP 3.15 choreography (DrawSVGPlugin, MotionPathPlugin, MorphSVGPlugin, Flip) honoring prefers-reduced-motion."
     ],
     "rules": [
-      { "name": "The Single-Semantic-Role Rule", "body": "Cobalt controls the interface; amber probes; emerald commits; crimson rejects. No decorative gradients or off-palette accents appear anywhere in the interface.", "section": "colors" },
-      { "name": "The No-Costume Mono Rule", "body": "Chivo Mono is reserved strictly for numeric measurements, node codes, and array indices; all prose, labels, and buttons remain in Schibsted Grotesk.", "section": "typography" },
-      { "name": "The Hairline Partition Rule", "body": "Regions divide cleanly via 1px structural rules instead of nested shadowed cards.", "section": "elevation" }
+      { "name": "The Single-Semantic-Role Rule", "body": "Obsidian Carbon governs controls; amber probes; ochre queues the frontier; emerald commits the MST; crimson rejects cycles. Structural chrome carries no decorative saturation.", "section": "colors" },
+      { "name": "The No-Costume Mono Rule", "body": "JetBrains Mono appears strictly on numeric measurements, node codes, array indices, and DS operation tokens; prose and control labels remain in Onest.", "section": "typography" },
+      { "name": "The Hairline Partition Rule", "body": "Workspace zones divide via 1px structural hairlines rather than nested drop-shadow cards.", "section": "elevation" }
     ],
     "dos": [
-      "Do keep color and stroke style paired (solid thick emerald for MST, dashed amber for candidate, dotted crimson with × prefix for rejected).",
-      "Do maintain tabular-nums on every weight pill, cost card, and heap row.",
-      "Do clear inline GSAP strokeDasharray/strokeDashoffset properties before step transitions so rapid stepping never leaves partial lines."
+      "Do keep shell surfaces inside the unified daylight mineral ramp (#EAE5DB to #FAF8F3) and reserve saturated inks strictly for algorithmic states.",
+      "Do keep color and stroke pattern dual-coded (solid double-sheath emerald for MST, dashed amber for candidate, dotted ochre for frontier, dashed crimson with × pill for rejected).",
+      "Do keep Disjoint Set Components pinned above the scrollable Sorted Edges table in Kruskal's mode.",
+      "Do scale GSAP step durations to playback speed and keep entrance choreography visible (opacity: 1) from frame 0."
     ],
     "donts": [
-      "Don't introduce Mapbox tiles, external CDNs, or external font requests.",
-      "Don't add eyebrow kickers, gradient text, side-accent border bars, or extra dashboard telemetry panels.",
-      "Don't animate layout dimensions (width/height) where transforms or SVG stroke properties apply."
+      "Don't reintroduce a dark-navy outer shell, generic blue SaaS chrome, Mapbox tiles, or external font/CDN requests.",
+      "Don't add eyebrow kickers, gradient text, side-accent border bars, unicode emoji icon stand-ins, or \"sample\" text inside numeric percentage pills.",
+      "Don't overload Select node click in Prim's to change the start hub without explicit Set Start mode, Shift+Click, or the popover's Set as Prim's Start Hub button."
     ]
   }
 }

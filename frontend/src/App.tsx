@@ -1,16 +1,51 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { GraphCanvas } from "./components/GraphCanvas";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { PlaybackBar } from "./components/PlaybackBar";
 import { TopBar } from "./components/TopBar";
+import { prefersReducedMotion } from "./lib/gsapSetup";
 import {
   AlgorithmId,
   CanvasMode,
   GraphEdge,
   GraphNode,
+  HoverFocus,
   PresetGrid,
   RunTraceResponse,
 } from "./types/mst";
+
+const PREFS_STORAGE_KEY = "gridspan.preferences.v1";
+
+interface SavedPreferences {
+  presetId?: string;
+  algorithm?: AlgorithmId;
+  startNodeId?: string;
+  speed?: number;
+}
+
+function readSavedPreferences(): SavedPreferences {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as SavedPreferences;
+    if (!parsed || typeof parsed !== "object") return {};
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+function writeSavedPreferences(next: SavedPreferences): void {
+  if (typeof window === "undefined") return;
+  try {
+    const prev = readSavedPreferences();
+    window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ ...prev, ...next }));
+  } catch {
+    // Ignore storage quota or private-browsing restrictions
+  }
+}
 
 function nextNodeId(nodes: GraphNode[]): string {
   const existing = new Set(nodes.map((n) => n.id));
@@ -26,10 +61,17 @@ function nextNodeId(nodes: GraphNode[]): string {
 }
 
 export function App() {
+  const initialPrefs = useMemo(() => readSavedPreferences(), []);
   const [presets, setPresets] = useState<PresetGrid[]>([]);
-  const [selectedPresetId, setSelectedPresetId] = useState<string>("metro-core-ring");
-  const [algorithm, setAlgorithm] = useState<AlgorithmId>("prims");
-  const [startNodeId, setStartNodeId] = useState<string>("A");
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(
+    () => initialPrefs.presetId || "metro-core-ring",
+  );
+  const [algorithm, setAlgorithm] = useState<AlgorithmId>(() =>
+    initialPrefs.algorithm === "kruskals" ? "kruskals" : "prims",
+  );
+  const [startNodeId, setStartNodeId] = useState<string>(
+    () => initialPrefs.startNodeId || "A",
+  );
   const [nodes, setNodes] = useState<GraphNode[]>([]);
   const [edges, setEdges] = useState<GraphEdge[]>([]);
   const [mode, setMode] = useState<CanvasMode>("select");
@@ -37,15 +79,31 @@ export function App() {
   const [trace, setTrace] = useState<RunTraceResponse | null>(null);
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [speed, setSpeed] = useState<number>(1);
+  const [speed, setSpeed] = useState<number>(() => {
+    const raw = initialPrefs.speed;
+    if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0.5 && raw <= 2.5) {
+      return raw;
+    }
+    return 1;
+  });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [presetMotionNonce, setPresetMotionNonce] = useState<number>(0);
+  const [hoveredFocus, setHoveredFocus] = useState<HoverFocus | null>(null);
 
   const nodesRef = useRef<GraphNode[]>(nodes);
   const edgesRef = useRef<GraphEdge[]>(edges);
   nodesRef.current = nodes;
   edgesRef.current = edges;
 
-  // Load presets on initial mount
+  const captureInspectorFlipRef = useRef<(() => void) | null>(null);
+  const prevTraceAlgoRef = useRef<AlgorithmId | null>(null);
+  const activeViewTransitionRef = useRef<ViewTransition | null>(null);
+
+  const registerFlipCapture = useCallback((fn: (() => void) | null) => {
+    captureInspectorFlipRef.current = fn;
+  }, []);
+
+  // Load presets on initial mount and restore the user's last selected preset
   useEffect(() => {
     let cancelled = false;
     async function loadPresets() {
@@ -58,11 +116,20 @@ export function App() {
         if (cancelled || data.presets.length === 0) return;
 
         setPresets(data.presets);
-        const first = data.presets[0];
-        setSelectedPresetId(first.id);
-        setNodes(first.nodes);
-        setEdges(first.edges);
-        setStartNodeId(first.defaultStartNodeId);
+        const saved = readSavedPreferences();
+        const restored =
+          (saved.presetId ? data.presets.find((p) => p.id === saved.presetId) : undefined) ??
+          data.presets[0];
+        const validStart =
+          saved.startNodeId && restored.nodes.some((n) => n.id === saved.startNodeId)
+            ? saved.startNodeId
+            : restored.defaultStartNodeId;
+
+        setSelectedPresetId(restored.id);
+        setNodes(restored.nodes);
+        setEdges(restored.edges);
+        setStartNodeId(validStart);
+        setPresetMotionNonce((n) => n + 1);
         setErrorMsg(null);
       } catch (err) {
         if (!cancelled) {
@@ -116,10 +183,40 @@ export function App() {
           throw new Error(errBody.detail ?? `Trace request failed (${res.status})`);
         }
         const data = (await res.json()) as RunTraceResponse;
-        setTrace(data);
-        setStepIndex(0);
-        setIsPlaying(false);
-        setErrorMsg(null);
+        const algoSwitched =
+          prevTraceAlgoRef.current !== null && prevTraceAlgoRef.current !== data.algorithm;
+        prevTraceAlgoRef.current = data.algorithm;
+
+        const commitTrace = () => {
+          setTrace(data);
+          setStepIndex(0);
+          setIsPlaying(false);
+          setHoveredFocus(null);
+          setErrorMsg(null);
+        };
+
+        if (
+          algoSwitched &&
+          typeof document.startViewTransition === "function" &&
+          !prefersReducedMotion()
+        ) {
+          try {
+            activeViewTransitionRef.current?.skipTransition?.();
+            const vt = document.startViewTransition(() => {
+              flushSync(commitTrace);
+            });
+            activeViewTransitionRef.current = vt;
+            void vt.finished.finally(() => {
+              if (activeViewTransitionRef.current === vt) {
+                activeViewTransitionRef.current = null;
+              }
+            });
+            return;
+          } catch {
+            // Fall through to normal synchronous state update
+          }
+        }
+        commitTrace();
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
         setErrorMsg(err instanceof Error ? err.message : "Failed to compute MST trace.");
@@ -131,7 +228,24 @@ export function App() {
   }, [topologySignature, algorithm, startNodeId]);
 
   const totalSteps = trace?.steps.length ?? 0;
-  const currentStep = trace && totalSteps > 0 ? trace.steps[Math.min(stepIndex, totalSteps - 1)] : null;
+  const clampedStepIdx = Math.min(stepIndex, Math.max(0, totalSteps - 1));
+  const currentStep = trace && totalSteps > 0 ? trace.steps[clampedStepIdx] : null;
+  const prevStep = trace && clampedStepIdx > 0 ? trace.steps[clampedStepIdx - 1] : null;
+  const displayedAlgorithm = trace?.algorithm ?? algorithm;
+
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === selectedPresetId) ?? null,
+    [presets, selectedPresetId],
+  );
+
+  const hasCustomLayout = useMemo(() => {
+    if (!activePreset) return false;
+    const presetCoordMap = new Map(activePreset.nodes.map((n) => [n.id, n]));
+    return nodes.some((n) => {
+      const origin = presetCoordMap.get(n.id);
+      return origin ? origin.x !== n.x || origin.y !== n.y : false;
+    });
+  }, [activePreset, nodes]);
 
   // Deterministic playback timer
   useEffect(() => {
@@ -146,13 +260,14 @@ export function App() {
       step?.action === "reject"
         ? 920
         : step?.action === "accept"
-          ? 840
+          ? 860
           : step?.action === "decrease_key"
-            ? 900
-            : 680;
-    const delayMs = Math.max(180, Math.round(baseDelay / speed));
+            ? 940
+            : 700;
+    const delayMs = Math.max(210, Math.round(baseDelay / speed));
 
     const timer = window.setTimeout(() => {
+      captureInspectorFlipRef.current?.();
       setStepIndex((prev) => {
         const next = prev + 1;
         if (next >= totalSteps - 1) {
@@ -173,6 +288,7 @@ export function App() {
       return;
     }
     if (stepIndex >= totalSteps - 1) {
+      captureInspectorFlipRef.current?.();
       setStepIndex(0);
     }
     setIsPlaying(true);
@@ -184,7 +300,11 @@ export function App() {
       const target = e.target as HTMLElement | null;
       if (
         target &&
-        (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA")
+        (target.tagName === "INPUT" ||
+          target.tagName === "SELECT" ||
+          target.tagName === "TEXTAREA" ||
+          target.closest("dialog") ||
+          target.closest("[popover]"))
       ) {
         return;
       }
@@ -197,10 +317,12 @@ export function App() {
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         setIsPlaying(false);
+        captureInspectorFlipRef.current?.();
         setStepIndex((prev) => Math.min(prev + 1, Math.max(0, totalSteps - 1)));
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
         setIsPlaying(false);
+        captureInspectorFlipRef.current?.();
         setStepIndex((prev) => Math.max(prev - 1, 0));
       }
     }
@@ -218,24 +340,50 @@ export function App() {
       setStartNodeId(found.defaultStartNodeId);
       setIsPlaying(false);
       setStepIndex(0);
+      setHoveredFocus(null);
+      setPresetMotionNonce((n) => n + 1);
+      writeSavedPreferences({ presetId: found.id, startNodeId: found.defaultStartNodeId });
     },
     [presets],
   );
 
+  const handleRestoreLayout = useCallback(() => {
+    if (!activePreset) return;
+    const presetCoordMap = new Map(activePreset.nodes.map((n) => [n.id, n]));
+    setNodes((prev) =>
+      prev.map((n) => {
+        const origin = presetCoordMap.get(n.id);
+        return origin ? { ...n, x: origin.x, y: origin.y } : n;
+      }),
+    );
+  }, [activePreset]);
+
   const handleStepBack = useCallback(() => {
     setIsPlaying(false);
+    captureInspectorFlipRef.current?.();
     setStepIndex((prev) => Math.max(0, prev - 1));
   }, []);
 
   const handleStepForward = useCallback(() => {
     setIsPlaying(false);
+    captureInspectorFlipRef.current?.();
     setStepIndex((prev) => Math.min(Math.max(0, totalSteps - 1), prev + 1));
   }, [totalSteps]);
 
   const handleReset = useCallback(() => {
     setIsPlaying(false);
+    captureInspectorFlipRef.current?.();
     setStepIndex(0);
   }, []);
+
+  const handleScrubStep = useCallback(
+    (nextIdx: number) => {
+      setIsPlaying(false);
+      captureInspectorFlipRef.current?.();
+      setStepIndex(Math.max(0, Math.min(Math.max(0, totalSteps - 1), nextIdx)));
+    },
+    [totalSteps],
+  );
 
   const handleAddNode = useCallback((x: number, y: number) => {
     setSelectedPresetId("custom");
@@ -292,12 +440,18 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a href="#main-workspace" className="skip-link visually-hidden">
+        Skip to graph workspace
+      </a>
+
       <TopBar
         algorithm={algorithm}
         onAlgorithmChange={(algo) => {
           setAlgorithm(algo);
           setIsPlaying(false);
           setStepIndex(0);
+          setHoveredFocus(null);
+          writeSavedPreferences({ algorithm: algo });
         }}
         presets={presets}
         selectedPresetId={selectedPresetId}
@@ -308,6 +462,7 @@ export function App() {
           setStartNodeId(nid);
           setIsPlaying(false);
           setStepIndex(0);
+          writeSavedPreferences({ startNodeId: nid });
         }}
       />
 
@@ -317,20 +472,28 @@ export function App() {
         </div>
       ) : null}
 
-      <main className="workspace-grid">
-        <div className="canvas-column">
+      <div className="workspace-grid">
+        <main id="main-workspace" className="canvas-column" tabIndex={-1}>
           <GraphCanvas
             nodes={nodes}
             edges={edges}
             algorithm={algorithm}
             startNodeId={startNodeId}
+            isConnectedGraph={trace?.isConnected ?? true}
             currentStep={currentStep}
+            prevStep={prevStep}
+            speed={speed}
+            presetMotionNonce={presetMotionNonce}
+            hasCustomLayout={hasCustomLayout}
             mode={mode}
+            hoveredFocus={hoveredFocus}
+            onHoverFocus={setHoveredFocus}
             onModeChange={setMode}
             onSelectStartNode={(nid) => {
               setStartNodeId(nid);
               setIsPlaying(false);
               setStepIndex(0);
+              writeSavedPreferences({ startNodeId: nid });
             }}
             onAddNode={handleAddNode}
             onMoveNode={handleMoveNode}
@@ -339,29 +502,39 @@ export function App() {
             onUpsertEdge={handleUpsertEdge}
             onUpdateEdgeWeight={handleUpdateEdgeWeight}
             onDeleteEdge={handleDeleteEdge}
+            onRestoreLayout={handleRestoreLayout}
           />
 
           <PlaybackBar
+            steps={trace?.steps ?? []}
             currentStep={currentStep}
             totalSteps={totalSteps}
-            stepIndex={stepIndex}
+            stepIndex={clampedStepIdx}
             isPlaying={isPlaying}
             speed={speed}
             onTogglePlay={handleTogglePlay}
             onStepBack={handleStepBack}
             onStepForward={handleStepForward}
             onReset={handleReset}
-            onSpeedChange={setSpeed}
+            onSpeedChange={(nextSpeed) => {
+              setSpeed(nextSpeed);
+              writeSavedPreferences({ speed: nextSpeed });
+            }}
+            onScrubStep={handleScrubStep}
           />
-        </div>
+        </main>
 
         <InspectorPanel
-          algorithm={algorithm}
-          isSamplePreset={selectedPresetId !== "custom"}
+          algorithm={displayedAlgorithm}
+          nodes={nodes}
           trace={trace}
           currentStep={currentStep}
+          speed={speed}
+          hoveredFocus={hoveredFocus}
+          onHoverFocus={setHoveredFocus}
+          registerFlipCapture={registerFlipCapture}
         />
-      </main>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,11 @@
 export type AlgorithmId = "prims" | "kruskals";
 
-export type CanvasMode = "select" | "add-node" | "connect";
+export type CanvasMode = "select" | "set-start" | "add-node" | "connect";
+
+export interface HoverFocus {
+  edgeIds: string[];
+  nodeIds: string[];
+}
 
 export interface GraphNode {
   id: string;
