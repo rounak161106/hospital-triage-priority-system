@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { GraphCanvas } from "./components/GraphCanvas";
 import { InspectorPanel } from "./components/InspectorPanel";
@@ -7,6 +7,8 @@ import { RemotePairDialog } from "./components/RemotePairDialog";
 import { TopBar } from "./components/TopBar";
 import { prefersReducedMotion } from "./lib/gsapSetup";
 import { useRemoteHost } from "./lib/useRemoteHost";
+
+const FinaleOverlay = lazy(() => import("./components/FinaleOverlay"));
 import {
   AlgorithmId,
   CanvasMode,
@@ -113,6 +115,9 @@ export function App() {
   const [hoveredFocus, setHoveredFocus] = useState<HoverFocus | null>(null);
   const [traceVersion, setTraceVersion] = useState<number>(0);
   const [isRemoteOpen, setIsRemoteOpen] = useState<boolean>(false);
+  const [isFinaleOpen, setIsFinaleOpen] = useState<boolean>(false);
+  const [finaleReplayNonce, setFinaleReplayNonce] = useState<number>(0);
+  const [finalePulseNonce, setFinalePulseNonce] = useState<number>(0);
 
   const nodesRef = useRef<GraphNode[]>(nodes);
   const edgesRef = useRef<GraphEdge[]>(edges);
@@ -334,6 +339,7 @@ export function App() {
           target.tagName === "SELECT" ||
           target.tagName === "TEXTAREA" ||
           target.closest("dialog") ||
+          target.closest('[role="dialog"]') ||
           target.closest("[popover]"))
       ) {
         return;
@@ -466,6 +472,12 @@ export function App() {
   const handleDeleteEdge = useCallback((edgeId: string) => {
     setSelectedPresetId("custom");
     setEdges((prev) => prev.filter((e) => e.id !== edgeId));
+  }, []);
+
+  const handleOpenFinale = useCallback(() => {
+    setIsPlaying(false);
+    setIsRemoteOpen(false);
+    setIsFinaleOpen(true);
   }, []);
 
   const handleRemoteCommand = useCallback(
@@ -641,6 +653,18 @@ export function App() {
           }
           break;
         }
+        case "open_finale":
+          handleOpenFinale();
+          break;
+        case "close_finale":
+          setIsFinaleOpen(false);
+          break;
+        case "replay_finale":
+          setFinaleReplayNonce((prev) => prev + 1);
+          break;
+        case "pulse_finale":
+          setFinalePulseNonce((prev) => prev + 1);
+          break;
       }
     },
     [
@@ -648,6 +672,7 @@ export function App() {
       clampedStepIdx,
       handleDeleteEdge,
       handleDeleteNode,
+      handleOpenFinale,
       handlePresetChange,
       handleRenameNode,
       handleReset,
@@ -679,11 +704,13 @@ export function App() {
     hasCustomLayout,
     hoveredFocus,
     errorMsg,
+    finaleOpen: isFinaleOpen,
+    finalePulseNonce,
     onRemoteCommand: handleRemoteCommand,
   });
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${isFinaleOpen ? " is-finale-active" : ""}`}>
       <a href="#main-workspace" className="skip-link visually-hidden">
         Skip to graph workspace
       </a>
@@ -714,6 +741,7 @@ export function App() {
           setIsRemoteOpen(true);
           void remoteHost.refreshInfo();
         }}
+        onOpenFinale={handleOpenFinale}
       />
 
       <RemotePairDialog
@@ -805,6 +833,21 @@ export function App() {
           registerFlipCapture={registerFlipCapture}
         />
       </div>
+
+      <Suspense fallback={null}>
+        {isFinaleOpen ? (
+          <FinaleOverlay
+            nodes={nodes}
+            edges={edges}
+            mstEdgeIds={trace?.mstEdgeIds ?? []}
+            algorithm={displayedAlgorithm}
+            startNodeId={startNodeId}
+            externalReplayNonce={finaleReplayNonce}
+            externalPulseNonce={finalePulseNonce}
+            onClose={() => setIsFinaleOpen(false)}
+          />
+        ) : null}
+      </Suspense>
     </div>
   );
 }

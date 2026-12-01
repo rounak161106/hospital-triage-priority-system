@@ -2062,3 +2062,287 @@ dialog.remote-pair-dialog[open]:not([data-closing])::backdrop {
     margin-inline: auto;
   }
 }
+
+/* ---------- TopBar End Demo Trigger ---------- */
+.finale-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-block-size: 2.375rem;
+  padding: 0.3125rem 0.75rem;
+  border: 1px solid var(--carbon-fill);
+  border-radius: var(--radius-sm);
+  background-color: var(--carbon-fill);
+  color: var(--carbon-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.finale-trigger-btn svg {
+  color: #34D399;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .finale-trigger-btn:hover {
+    background-color: var(--carbon-hover);
+    border-color: var(--carbon-hover);
+  }
+}
+
+.finale-trigger-btn:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Minimal Optical Constellation Finale Overlay (<dialog> top-layer) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell > .top-bar,
+  .app-shell > .workspace-grid {
+    transition:
+      transform 420ms var(--ease-out),
+      opacity 360ms var(--ease-out);
+  }
+
+  .app-shell.is-finale-active > .top-bar,
+  .app-shell.is-finale-active > .workspace-grid {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+
+  dialog.finale-overlay {
+    clip-path: circle(8% at 40% 50%);
+  }
+}
+
+dialog.finale-overlay {
+  position: fixed;
+  inset: 0;
+  inline-size: 100vw;
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: #090D0B;
+  color: #FAF8F3;
+  overflow: hidden;
+  opacity: 0;
+  transition-property: opacity, clip-path, display, overlay;
+  transition-duration: 0.56s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.finale-overlay:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.finale-overlay::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(9 13 11 / 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.45s;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+dialog.finale-overlay[open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    clip-path: circle(150% at 40% 50%);
+
+    @starting-style {
+      clip-path: circle(8% at 40% 50%);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgb(9 13 11 / 0.94);
+
+    @starting-style {
+      background-color: transparent;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.finale-overlay,
+  dialog.finale-overlay::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+.finale-canvas-host {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.finale-canvas-host canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  touch-action: manipulation;
+}
+
+.finale-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 46% 34% at 50% 50%,
+    rgb(9 13 11 / 0.62) 0%,
+    rgb(9 13 11 / 0.16) 62%,
+    rgb(7 10 8 / 0.56) 100%
+  );
+}
+
+.finale-close-btn {
+  position: fixed;
+  inset-block-start: max(1rem, env(safe-area-inset-top));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid rgb(250 248 243 / 0.16);
+  background-color: rgb(16 22 19 / 0.62);
+  color: rgb(250 248 243 / 0.8);
+  cursor: pointer;
+  touch-action: manipulation;
+  backdrop-filter: blur(8px);
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .finale-close-btn:hover {
+    background-color: rgb(26 36 31 / 0.88);
+    border-color: rgb(52 211 153 / 0.5);
+    color: #FAF8F3;
+  }
+}
+
+.finale-close-btn:active {
+  transform: scale(0.94);
+}
+
+.finale-close-btn:focus-visible {
+  outline: 2px solid #34D399;
+  outline-offset: 3px;
+}
+
+.finale-center-stage {
+  position: relative;
+  z-index: 2;
+  block-size: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding:
+    max(1.5rem, env(safe-area-inset-top))
+    max(1.5rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom))
+    max(1.5rem, env(safe-area-inset-left));
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.finale-crest-svg {
+  position: absolute;
+  inline-size: min(26rem, 78vw);
+  block-size: min(26rem, 78vw);
+  pointer-events: none;
+}
+
+.finale-crest-spin,
+.finale-shockwave-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.finale-shockwave-ring {
+  opacity: 0;
+}
+
+.finale-wordmark {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: clamp(0.72rem, 1.1vw, 0.84rem);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #34D399;
+  text-shadow: 0 2px 16px rgb(0 0 0 / 0.65);
+}
+
+.finale-hero-title {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 6.8vw, 5.5rem);
+  font-weight: 780;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  color: #FAF8F3;
+  text-shadow: 0 6px 28px rgb(0 0 0 / 0.55);
+}
+
+.finale-title-text {
+  display: inline-block;
+  padding-block: 0.06em;
+}
+
+.finale-title-char {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.finale-laser-rule {
+  position: relative;
+  margin-block-start: 0.375rem;
+  inline-size: min(17rem, 56vw);
+  block-size: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgb(52 211 153 / 0) 0%,
+    rgb(52 211 153 / 0.85) 50%,
+    rgb(245 158 11 / 0) 100%
+  );
+  overflow: hidden;
+}
+
+.finale-laser-spark {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 3.5rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #FDE68A, #34D399, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finale-trigger-btn:active,
+  .finale-close-btn:active {
+    transform: none;
+  }
+}

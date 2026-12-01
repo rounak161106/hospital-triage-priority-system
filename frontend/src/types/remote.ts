@@ -80,6 +80,8 @@ export interface RemoteStateSync {
   components: DsuGroup[];
   sortedEdges: SortedEdgeRow[];
   errorMsg: string | null;
+  finaleOpen: boolean;
+  finalePulseNonce: number;
 }
 
 export type RemoteCommandAction =
@@ -103,7 +105,11 @@ export type RemoteCommandAction =
   | "delete_hub"
   | "upsert_edge"
   | "update_edge_weight"
-  | "delete_edge";
+  | "delete_edge"
+  | "open_finale"
+  | "close_finale"
+  | "replay_finale"
+  | "pulse_finale";
 
 export interface RemoteCommandEnvelope {
   type: "cmd";

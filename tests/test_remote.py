@@ -148,3 +148,62 @@ def test_remote_spa_route_serves_html() -> None:
     res = client.get("/remote?pin=1234")
     assert res.status_code == 200
     assert "text/html" in res.headers.get("content-type", "") or "message" in res.json()
+
+
+def test_websocket_finale_commands_and_state_sync() -> None:
+    info = client.get("/api/remote/info").json()
+    pin = info["pin"]
+
+    with client.websocket_connect("/ws/remote?role=host") as host_ws:
+        host_ws.receive_json()  # host_ready
+        host_ws.send_json({"type": "topology_sync", "traceVersion": 2, "mstWeight": 42.0})
+        host_ws.send_json(
+            {
+                "type": "state_sync",
+                "traceVersion": 2,
+                "stepIndex": 1,
+                "isPlaying": False,
+                "finaleOpen": False,
+                "finalePulseNonce": 0,
+            }
+        )
+
+        with client.websocket_connect(f"/ws/remote?role=remote&pin={pin}") as remote_ws:
+            remote_ws.receive_json()  # remote_ready
+            cached_topo = remote_ws.receive_json()
+            assert cached_topo["type"] == "topology_sync"
+            cached_state = remote_ws.receive_json()
+            assert cached_state["type"] == "state_sync"
+            assert cached_state["finaleOpen"] is False
+
+            host_ws.receive_json()  # remote_count = 1
+
+            for idx, action in enumerate(
+                ["open_finale", "pulse_finale", "replay_finale", "close_finale"], start=1
+            ):
+                remote_ws.send_json(
+                    {
+                        "type": "cmd",
+                        "cmdId": f"fin-{idx}",
+                        "action": action,
+                        "payload": {},
+                    }
+                )
+                relayed = host_ws.receive_json()
+                assert relayed["type"] == "cmd"
+                assert relayed["action"] == action
+
+            host_ws.send_json(
+                {
+                    "type": "state_sync",
+                    "traceVersion": 2,
+                    "stepIndex": 1,
+                    "isPlaying": False,
+                    "finaleOpen": True,
+                    "finalePulseNonce": 1,
+                }
+            )
+            synced = remote_ws.receive_json()
+            assert synced["type"] == "state_sync"
+            assert synced["finaleOpen"] is True
+            assert synced["finalePulseNonce"] == 1

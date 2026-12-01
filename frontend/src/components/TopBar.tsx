@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { Flip, gsap, prefersReducedMotion, useGSAP } from "../lib/gsapSetup";
 import { AlgorithmId, PresetGrid } from "../types/mst";
-import { GridBrandIcon, RemoteIcon } from "./Icons";
+import { FinaleIcon, GridBrandIcon, RemoteIcon } from "./Icons";
 import { StudioSelect, StudioSelectOption } from "./StudioSelect";
 
 interface TopBarProps {
@@ -16,6 +16,7 @@ interface TopBarProps {
   showRemoteButton?: boolean;
   remoteCount?: number;
   onOpenRemoteDialog?: () => void;
+  onOpenFinale?: () => void;
 }
 
 export function TopBar({
@@ -30,6 +31,7 @@ export function TopBar({
   showRemoteButton = false,
   remoteCount = 0,
   onOpenRemoteDialog,
+  onOpenFinale,
 }: TopBarProps) {
   const switchRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<ReturnType<typeof Flip.getState> | null>(null);
@@ -163,6 +165,18 @@ export function TopBar({
             <span className="remote-trigger-status tabular" aria-hidden="true">
               {remoteCount > 0 ? remoteCount : "Wi-Fi"}
             </span>
+          </button>
+        ) : null}
+
+        {onOpenFinale ? (
+          <button
+            type="button"
+            className="finale-trigger-btn"
+            onClick={onOpenFinale}
+            aria-label="End demonstration and launch 3D Thank You Finale"
+          >
+            <FinaleIcon />
+            <span>End Demo</span>
           </button>
         ) : null}
       </div>

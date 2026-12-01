@@ -8,6 +8,7 @@ import {
   RemoteTopologySync,
 } from "../types/remote";
 import {
+  FinaleIcon,
   GridBrandIcon,
   JumpEndIcon,
   PlayPauseMorphIcon,
@@ -723,6 +724,54 @@ export function RemoteController() {
         ) : null}
       </section>
 
+      {liveState?.finaleOpen ? (
+        <section className="remote-finale-card" aria-label="3D Finale stage controls">
+          <div className="remote-finale-head">
+            <span className="remote-finale-badge">
+              <FinaleIcon />
+              <span>Finale Stage Live</span>
+            </span>
+          </div>
+          <p className="remote-finale-copy">
+            3D Living Fiber Spine is active on the main screen. Pulse ripples or replay the sequence from here.
+          </p>
+          <div className="remote-finale-actions">
+            <button
+              type="button"
+              className="remote-finale-pulse-btn"
+              onClick={() => {
+                triggerHaptic([14, 24, 14]);
+                sendCmd("pulse_finale");
+              }}
+            >
+              <FinaleIcon />
+              <span>Pulse 3D Spine</span>
+            </button>
+            <button
+              type="button"
+              className="remote-finale-replay-btn"
+              onClick={() => {
+                triggerHaptic(12);
+                sendCmd("replay_finale");
+              }}
+            >
+              <ResetIcon />
+              <span>Replay Finale</span>
+            </button>
+            <button
+              type="button"
+              className="remote-finale-back-btn"
+              onClick={() => {
+                triggerHaptic(10);
+                sendCmd("close_finale");
+              }}
+            >
+              <span>Back to Grid</span>
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       {/* Segmented Control Tabs */}
       <nav className="remote-tabs" role="tablist" aria-label="Remote control sections">
         <button
@@ -993,6 +1042,29 @@ export function RemoteController() {
                   </button>
                 ))}
               </div>
+            </section>
+
+            {/* Closing 3D Finale Presentation Trigger */}
+            <section className="remote-card" aria-label="Closing presentation">
+              <div className="remote-section-row">
+                <span className="remote-card-label">Closing Presentation</span>
+                <span className="remote-mono-hint">3D Spine</span>
+              </div>
+              <button
+                type="button"
+                className="remote-end-btn"
+                onClick={() => {
+                  triggerHaptic([16, 20, 16]);
+                  sendCmd(liveState?.finaleOpen ? "close_finale" : "open_finale");
+                }}
+              >
+                <FinaleIcon />
+                <span>
+                  {liveState?.finaleOpen
+                    ? "Exit 3D Finale · Return to Grid"
+                    : "End Demo · Launch 3D Finale"}
+                </span>
+              </button>
             </section>
           </div>
         ) : activeTab === "spotlight" ? (

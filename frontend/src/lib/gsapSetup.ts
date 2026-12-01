@@ -5,10 +5,29 @@ import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { Flip } from "gsap/Flip";
 import { MorphSVGPlugin } from "gsap/MorphSVGPlugin";
 import { MotionPathPlugin } from "gsap/MotionPathPlugin";
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
+import { SplitText } from "gsap/SplitText";
 
-gsap.registerPlugin(useGSAP, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin, Flip);
+gsap.registerPlugin(
+  useGSAP,
+  DrawSVGPlugin,
+  MorphSVGPlugin,
+  MotionPathPlugin,
+  Flip,
+  SplitText,
+  ScrambleTextPlugin,
+);
 
-export { DrawSVGPlugin, Flip, MorphSVGPlugin, MotionPathPlugin, gsap, useGSAP };
+export {
+  DrawSVGPlugin,
+  Flip,
+  MorphSVGPlugin,
+  MotionPathPlugin,
+  ScrambleTextPlugin,
+  SplitText,
+  gsap,
+  useGSAP,
+};
 
 export function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) {

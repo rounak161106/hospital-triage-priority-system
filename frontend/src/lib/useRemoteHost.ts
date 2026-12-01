@@ -33,6 +33,8 @@ export interface UseRemoteHostOptions {
   hasCustomLayout: boolean;
   hoveredFocus: HoverFocus | null;
   errorMsg: string | null;
+  finaleOpen: boolean;
+  finalePulseNonce: number;
   onRemoteCommand: (action: RemoteCommandAction, payload: Record<string, unknown>) => void;
 }
 
@@ -72,6 +74,8 @@ export function useRemoteHost(options: UseRemoteHostOptions): UseRemoteHostResul
     hasCustomLayout,
     hoveredFocus,
     errorMsg,
+    finaleOpen,
+    finalePulseNonce,
     onRemoteCommand,
   } = options;
   const isLocal = isLoopbackHost();
@@ -154,6 +158,8 @@ export function useRemoteHost(options: UseRemoteHostOptions): UseRemoteHostResul
       components: currentStep?.components ?? [],
       sortedEdges: currentStep?.sortedEdges ?? [],
       errorMsg,
+      finaleOpen,
+      finalePulseNonce,
     };
   }, [
     traceVersion,
@@ -168,6 +174,8 @@ export function useRemoteHost(options: UseRemoteHostOptions): UseRemoteHostResul
     hoveredFocus,
     currentStep,
     errorMsg,
+    finaleOpen,
+    finalePulseNonce,
   ]);
 
   latestTopologyRef.current = buildTopologyPayload();
