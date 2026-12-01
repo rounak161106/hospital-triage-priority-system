@@ -3,8 +3,10 @@ import { flushSync } from "react-dom";
 import { GraphCanvas } from "./components/GraphCanvas";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { PlaybackBar } from "./components/PlaybackBar";
+import { RemotePairDialog } from "./components/RemotePairDialog";
 import { TopBar } from "./components/TopBar";
 import { prefersReducedMotion } from "./lib/gsapSetup";
+import { useRemoteHost } from "./lib/useRemoteHost";
 import {
   AlgorithmId,
   CanvasMode,
@@ -14,6 +16,7 @@ import {
   PresetGrid,
   RunTraceResponse,
 } from "./types/mst";
+import { RemoteCommandAction } from "./types/remote";
 
 const PREFS_STORAGE_KEY = "gridspan.preferences.v1";
 
@@ -60,6 +63,25 @@ function nextNodeId(nodes: GraphNode[]): string {
   return `H${idx}`;
 }
 
+function findOpenHubCoordinates(existingNodes: GraphNode[]): { x: number; y: number } {
+  let best = { x: 500, y: 310 };
+  let bestMinDist = -1;
+  for (let gx = 160; gx <= 840; gx += 136) {
+    for (let gy = 130; gy <= 490; gy += 120) {
+      let minDist = Infinity;
+      for (const n of existingNodes) {
+        const d = Math.hypot(n.x - gx, n.y - gy);
+        if (d < minDist) minDist = d;
+      }
+      if (minDist > bestMinDist) {
+        bestMinDist = minDist;
+        best = { x: gx, y: gy };
+      }
+    }
+  }
+  return best;
+}
+
 export function App() {
   const initialPrefs = useMemo(() => readSavedPreferences(), []);
   const [presets, setPresets] = useState<PresetGrid[]>([]);
@@ -89,6 +111,8 @@ export function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [presetMotionNonce, setPresetMotionNonce] = useState<number>(0);
   const [hoveredFocus, setHoveredFocus] = useState<HoverFocus | null>(null);
+  const [traceVersion, setTraceVersion] = useState<number>(0);
+  const [isRemoteOpen, setIsRemoteOpen] = useState<boolean>(false);
 
   const nodesRef = useRef<GraphNode[]>(nodes);
   const edgesRef = useRef<GraphEdge[]>(edges);
@@ -189,6 +213,7 @@ export function App() {
 
         const commitTrace = () => {
           setTrace(data);
+          setTraceVersion((v) => v + 1);
           setStepIndex(0);
           setIsPlaying(false);
           setHoveredFocus(null);
@@ -197,6 +222,7 @@ export function App() {
 
         if (
           algoSwitched &&
+          document.visibilityState === "visible" &&
           typeof document.startViewTransition === "function" &&
           !prefersReducedMotion()
         ) {
@@ -206,11 +232,15 @@ export function App() {
               flushSync(commitTrace);
             });
             activeViewTransitionRef.current = vt;
-            void vt.finished.finally(() => {
-              if (activeViewTransitionRef.current === vt) {
-                activeViewTransitionRef.current = null;
-              }
-            });
+            void vt.ready?.catch(() => {});
+            void vt.updateCallbackDone?.catch(() => {});
+            void vt.finished
+              ?.catch(() => {})
+              .finally(() => {
+                if (activeViewTransitionRef.current === vt) {
+                  activeViewTransitionRef.current = null;
+                }
+              });
             return;
           } catch {
             // Fall through to normal synchronous state update
@@ -438,6 +468,220 @@ export function App() {
     setEdges((prev) => prev.filter((e) => e.id !== edgeId));
   }, []);
 
+  const handleRemoteCommand = useCallback(
+    (action: RemoteCommandAction, payload: Record<string, unknown>) => {
+      switch (action) {
+        case "toggle_play":
+          handleTogglePlay();
+          break;
+        case "play":
+          if (totalSteps === 0) break;
+          if (clampedStepIdx >= totalSteps - 1) {
+            captureInspectorFlipRef.current?.();
+            setStepIndex(0);
+          }
+          setIsPlaying(true);
+          break;
+        case "pause":
+          setIsPlaying(false);
+          break;
+        case "step_back":
+          handleStepBack();
+          break;
+        case "step_forward":
+          handleStepForward();
+          break;
+        case "reset":
+          handleReset();
+          break;
+        case "jump_end":
+          if (totalSteps === 0) break;
+          setIsPlaying(false);
+          captureInspectorFlipRef.current?.();
+          setStepIndex(Math.max(0, totalSteps - 1));
+          break;
+        case "scrub": {
+          const next = Number(payload.stepIndex);
+          if (Number.isFinite(next)) {
+            handleScrubStep(Math.round(next));
+          }
+          break;
+        }
+        case "set_speed": {
+          const raw = Number(payload.speed);
+          if (Number.isFinite(raw)) {
+            const clamped = Math.max(0.5, Math.min(2.5, Math.round(raw * 4) / 4));
+            setSpeed(clamped);
+            writeSavedPreferences({ speed: clamped });
+          }
+          break;
+        }
+        case "set_algorithm": {
+          const algo = payload.algorithm;
+          if (algo === "prims" || algo === "kruskals") {
+            setAlgorithm(algo);
+            setIsPlaying(false);
+            setStepIndex(0);
+            setHoveredFocus(null);
+            writeSavedPreferences({ algorithm: algo });
+          }
+          break;
+        }
+        case "set_preset": {
+          const presetId = String(payload.presetId ?? "");
+          if (presetId) handlePresetChange(presetId);
+          break;
+        }
+        case "set_start_node": {
+          const nid = String(payload.nodeId ?? "");
+          if (nid && nodesRef.current.some((n) => n.id === nid)) {
+            setStartNodeId(nid);
+            setIsPlaying(false);
+            setStepIndex(0);
+            writeSavedPreferences({ startNodeId: nid });
+          }
+          break;
+        }
+        case "set_canvas_mode": {
+          const nextMode = payload.mode;
+          if (
+            nextMode === "select" ||
+            nextMode === "set-start" ||
+            nextMode === "add-node" ||
+            nextMode === "connect"
+          ) {
+            if (nextMode === "set-start" && algorithm !== "prims") break;
+            setMode(nextMode);
+          }
+          break;
+        }
+        case "restore_layout":
+          handleRestoreLayout();
+          break;
+        case "hover_focus": {
+          const focus = payload.focus as HoverFocus | null | undefined;
+          if (!focus) {
+            setHoveredFocus(null);
+          } else if (Array.isArray(focus.edgeIds) && Array.isArray(focus.nodeIds)) {
+            setHoveredFocus({
+              edgeIds: focus.edgeIds.map(String),
+              nodeIds: focus.nodeIds.map(String),
+            });
+          }
+          break;
+        }
+        case "add_hub": {
+          const rawX = Number(payload.x);
+          const rawY = Number(payload.y);
+          const coords =
+            Number.isFinite(rawX) && Number.isFinite(rawY)
+              ? { x: Math.round(rawX), y: Math.round(rawY) }
+              : findOpenHubCoordinates(nodesRef.current);
+          const customLabel = typeof payload.label === "string" ? payload.label.trim() : "";
+          setSelectedPresetId("custom");
+          setNodes((prev) => {
+            const id = nextNodeId(prev);
+            return [...prev, { id, label: customLabel || `Hub ${id}`, x: coords.x, y: coords.y }];
+          });
+          break;
+        }
+        case "rename_hub": {
+          const nodeId = String(payload.nodeId ?? "");
+          const label = typeof payload.label === "string" ? payload.label.trim() : "";
+          if (nodeId && label && nodesRef.current.some((n) => n.id === nodeId)) {
+            handleRenameNode(nodeId, label);
+          }
+          break;
+        }
+        case "delete_hub": {
+          const nodeId = String(payload.nodeId ?? "");
+          if (
+            nodeId &&
+            nodesRef.current.length > 2 &&
+            nodesRef.current.some((n) => n.id === nodeId)
+          ) {
+            handleDeleteNode(nodeId);
+          }
+          break;
+        }
+        case "upsert_edge": {
+          const u = String(payload.u ?? "");
+          const v = String(payload.v ?? "");
+          const weight = Number(payload.weight);
+          if (
+            u &&
+            v &&
+            u !== v &&
+            Number.isFinite(weight) &&
+            weight > 0 &&
+            nodesRef.current.some((n) => n.id === u) &&
+            nodesRef.current.some((n) => n.id === v)
+          ) {
+            handleUpsertEdge(u, v, weight);
+          }
+          break;
+        }
+        case "update_edge_weight": {
+          const edgeId = String(payload.edgeId ?? "");
+          const weight = Number(payload.weight);
+          if (
+            edgeId &&
+            Number.isFinite(weight) &&
+            weight > 0 &&
+            edgesRef.current.some((e) => e.id === edgeId)
+          ) {
+            handleUpdateEdgeWeight(edgeId, weight);
+          }
+          break;
+        }
+        case "delete_edge": {
+          const edgeId = String(payload.edgeId ?? "");
+          if (edgeId && edgesRef.current.some((e) => e.id === edgeId)) {
+            handleDeleteEdge(edgeId);
+          }
+          break;
+        }
+      }
+    },
+    [
+      algorithm,
+      clampedStepIdx,
+      handleDeleteEdge,
+      handleDeleteNode,
+      handlePresetChange,
+      handleRenameNode,
+      handleReset,
+      handleRestoreLayout,
+      handleScrubStep,
+      handleStepBack,
+      handleStepForward,
+      handleTogglePlay,
+      handleUpdateEdgeWeight,
+      handleUpsertEdge,
+      totalSteps,
+    ],
+  );
+
+  const remoteHost = useRemoteHost({
+    presets,
+    selectedPresetId,
+    algorithm: displayedAlgorithm,
+    startNodeId,
+    nodes,
+    edges,
+    trace,
+    traceVersion,
+    currentStep,
+    stepIndex: clampedStepIdx,
+    isPlaying,
+    speed,
+    mode,
+    hasCustomLayout,
+    hoveredFocus,
+    errorMsg,
+    onRemoteCommand: handleRemoteCommand,
+  });
+
   return (
     <div className="app-shell">
       <a href="#main-workspace" className="skip-link visually-hidden">
@@ -463,6 +707,32 @@ export function App() {
           setIsPlaying(false);
           setStepIndex(0);
           writeSavedPreferences({ startNodeId: nid });
+        }}
+        showRemoteButton={remoteHost.isLocalHostOrigin}
+        remoteCount={remoteHost.remoteCount}
+        onOpenRemoteDialog={() => {
+          setIsRemoteOpen(true);
+          void remoteHost.refreshInfo();
+        }}
+      />
+
+      <RemotePairDialog
+        open={isRemoteOpen}
+        onClose={() => setIsRemoteOpen(false)}
+        remoteInfo={remoteHost.remoteInfo}
+        remoteCount={remoteHost.remoteCount}
+        hostWsConnected={remoteHost.hostWsConnected}
+        selectedIp={remoteHost.selectedIp}
+        isLoading={remoteHost.isLoadingInfo}
+        errorMsg={remoteHost.infoError}
+        onSelectIp={(ip) => {
+          void remoteHost.refreshInfo(ip);
+        }}
+        onRefresh={() => {
+          void remoteHost.refreshInfo();
+        }}
+        onRegeneratePin={() => {
+          void remoteHost.regeneratePin();
         }}
       />
 

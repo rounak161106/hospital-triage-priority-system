@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -13,10 +13,14 @@ from fastapi.staticfiles import StaticFiles
 from dsa.mst import run_kruskals_trace, run_prims_trace
 from dsa.presets import PRESETS, build_graph_from_dict
 
+from .qr import render_qr_svg
+from .remote import RemoteHub, discover_lan_ips, is_local_client
 from .schemas import RunMSTRequest
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
+
+remote_hub = RemoteHub()
 
 app = FastAPI(
     title="GridSpan MST Engine",
@@ -32,9 +36,28 @@ app.add_middleware(
         "http://127.0.0.1:8000",
         "http://localhost:8000",
     ],
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$",
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+def _remote_info_payload(ip: str | None = None) -> dict[str, Any]:
+    lan_ips = discover_lan_ips()
+    selected_ip = ip if ip in lan_ips else lan_ips[0]
+    remote_url = f"http://{selected_ip}:{remote_hub.port}/remote?pin={remote_hub.pin}"
+    return {
+        "trusted": True,
+        "pinRequired": True,
+        "pin": remote_hub.pin,
+        "lanIps": lan_ips,
+        "selectedIp": selected_ip,
+        "port": remote_hub.port,
+        "remoteUrl": remote_url,
+        "qrSvg": render_qr_svg(remote_url),
+        "hostConnected": remote_hub.host_ws is not None,
+        "remoteCount": len(remote_hub.remotes),
+    }
 
 
 @app.get("/api/health")
@@ -78,6 +101,68 @@ def run_mst(payload: RunMSTRequest) -> dict[str, Any]:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return run_kruskals_trace(graph)
+
+
+@app.get("/api/remote/info")
+def get_remote_info(request: Request, ip: str | None = None) -> dict[str, Any]:
+    client_host = request.client.host if request.client else None
+    if not is_local_client(client_host):
+        return {
+            "trusted": False,
+            "pinRequired": True,
+            "hostConnected": remote_hub.host_ws is not None,
+            "remoteCount": len(remote_hub.remotes),
+        }
+    return _remote_info_payload(ip=ip)
+
+
+@app.post("/api/remote/regenerate-pin")
+async def regenerate_remote_pin(request: Request, ip: str | None = None) -> dict[str, Any]:
+    client_host = request.client.host if request.client else None
+    if not is_local_client(client_host):
+        raise HTTPException(status_code=403, detail="Only the local host can rotate the remote PIN.")
+    await remote_hub.regenerate_pin()
+    return _remote_info_payload(ip=ip)
+
+
+@app.websocket("/ws/remote")
+async def remote_websocket(
+    websocket: WebSocket,
+    role: str = "remote",
+    pin: str = "",
+) -> None:
+    client_host = websocket.client.host if websocket.client else None
+
+    if role == "host":
+        if not is_local_client(client_host):
+            await websocket.close(code=4403)
+            return
+        await remote_hub.connect_host(websocket)
+        try:
+            while True:
+                data = await websocket.receive_json()
+                if isinstance(data, dict):
+                    await remote_hub.handle_host_message(data)
+        except (WebSocketDisconnect, RuntimeError, ValueError):
+            await remote_hub.disconnect_host(websocket)
+        return
+
+    if pin != remote_hub.pin:
+        await websocket.accept()
+        await websocket.send_json(
+            {"type": "auth_error", "detail": "Invalid 4-digit pairing PIN."}
+        )
+        await websocket.close(code=4401)
+        return
+
+    remote_id = await remote_hub.connect_remote(websocket)
+    try:
+        while True:
+            data = await websocket.receive_json()
+            if isinstance(data, dict):
+                await remote_hub.handle_remote_message(remote_id, websocket, data)
+    except (WebSocketDisconnect, RuntimeError, ValueError):
+        await remote_hub.disconnect_remote(remote_id)
 
 
 if (FRONTEND_DIST / "assets").is_dir():

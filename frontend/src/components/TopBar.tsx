@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { Flip, gsap, prefersReducedMotion, useGSAP } from "../lib/gsapSetup";
 import { AlgorithmId, PresetGrid } from "../types/mst";
-import { GridBrandIcon } from "./Icons";
+import { GridBrandIcon, RemoteIcon } from "./Icons";
 import { StudioSelect, StudioSelectOption } from "./StudioSelect";
 
 interface TopBarProps {
@@ -13,6 +13,9 @@ interface TopBarProps {
   nodes: { id: string; label: string }[];
   startNodeId: string;
   onStartNodeChange: (nodeId: string) => void;
+  showRemoteButton?: boolean;
+  remoteCount?: number;
+  onOpenRemoteDialog?: () => void;
 }
 
 export function TopBar({
@@ -24,6 +27,9 @@ export function TopBar({
   nodes,
   startNodeId,
   onStartNodeChange,
+  showRemoteButton = false,
+  remoteCount = 0,
+  onOpenRemoteDialog,
 }: TopBarProps) {
   const switchRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<ReturnType<typeof Flip.getState> | null>(null);
@@ -139,6 +145,25 @@ export function TopBar({
             compact
             tabular
           />
+        ) : null}
+
+        {showRemoteButton && onOpenRemoteDialog ? (
+          <button
+            type="button"
+            className={`remote-trigger-btn${remoteCount > 0 ? " is-paired" : ""}`}
+            onClick={onOpenRemoteDialog}
+            aria-label={
+              remoteCount > 0
+                ? `Wi-Fi Remote (${remoteCount} connected). Open pairing details`
+                : "Pair Wi-Fi Presenter Remote"
+            }
+          >
+            <RemoteIcon />
+            <span>Remote</span>
+            <span className="remote-trigger-status tabular" aria-hidden="true">
+              {remoteCount > 0 ? remoteCount : "Wi-Fi"}
+            </span>
+          </button>
         ) : null}
       </div>
     </header>
