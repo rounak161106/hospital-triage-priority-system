@@ -233,6 +233,26 @@ def test_split_archipelago_minimum_spanning_forest() -> None:
     assert len(prim["mstEdgeIds"]) == len(kruskal["mstEdgeIds"]) == 6
 
 
+def test_tangled_mega_web_prunes_dense_mesh_efficiently() -> None:
+    tangled = build_graph_from_dict(PRESETS[4])
+    assert tangled.node_count() == 14
+    assert tangled.edge_count() == 36
+    assert tangled.total_network_weight() == 610.0
+
+    prim = run_prims_trace(tangled, start_node_id="A")
+    kruskal = run_kruskals_trace(tangled)
+
+    assert prim["isConnected"]
+    assert prim["componentCount"] == 1
+    assert prim["mstWeight"] == kruskal["mstWeight"] == 89.0
+    assert len(prim["mstEdgeIds"]) == len(kruskal["mstEdgeIds"]) == 13
+    assert set(prim["mstEdgeIds"]) == set(kruskal["mstEdgeIds"])
+    assert prim["savingsPct"] > 80.0
+    assert any(s["action"] == "decrease_key" for s in prim["steps"])
+    assert any(s["action"] == "reject" for s in prim["steps"])
+    assert any(s["action"] == "reject" for s in kruskal["steps"])
+
+
 def test_empty_and_single_node_graphs() -> None:
     empty = AdjacencyListGraph()
     assert run_prims_trace(empty)["mstWeight"] == 0.0

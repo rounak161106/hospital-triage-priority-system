@@ -19,8 +19,38 @@ def test_presets_endpoint() -> None:
     res = client.get("/api/presets")
     assert res.status_code == 200
     payload = res.json()
-    assert len(payload["presets"]) == 4
+    assert len(payload["presets"]) == 5
     assert payload["presets"][0]["id"] == "metro-core-ring"
+    tangled = payload["presets"][4]
+    assert tangled["id"] == "tangled-mega-web"
+    assert tangled["isConnected"] is True
+    assert len(tangled["nodes"]) == 14
+    assert len(tangled["edges"]) == 36
+    assert tangled["originalWeight"] == 610.0
+
+    prim_res = client.post(
+        "/api/run",
+        json={
+            "algorithm": "prims",
+            "startNodeId": tangled["defaultStartNodeId"],
+            "nodes": tangled["nodes"],
+            "edges": tangled["edges"],
+        },
+    )
+    assert prim_res.status_code == 200
+    prim_data = prim_res.json()
+    assert prim_data["mstWeight"] == 89.0
+
+    kruskal_res = client.post(
+        "/api/run",
+        json={
+            "algorithm": "kruskals",
+            "nodes": tangled["nodes"],
+            "edges": tangled["edges"],
+        },
+    )
+    assert kruskal_res.status_code == 200
+    assert kruskal_res.json()["mstWeight"] == 89.0
 
 
 def test_run_prims_and_kruskals_parity_via_api() -> None:
