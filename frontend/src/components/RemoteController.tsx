@@ -733,7 +733,7 @@ export function RemoteController() {
             </span>
           </div>
           <p className="remote-finale-copy">
-            3D Living Fiber Spine is active on the main screen. Pulse ripples or replay the sequence from here.
+            3D Isometric MST Relief is active on the main screen. Pulse ripples or replay the sequence from here.
           </p>
           <div className="remote-finale-actions">
             <button
@@ -745,7 +745,7 @@ export function RemoteController() {
               }}
             >
               <FinaleIcon />
-              <span>Pulse 3D Spine</span>
+              <span>Pulse Wave</span>
             </button>
             <button
               type="button"
@@ -1048,7 +1048,7 @@ export function RemoteController() {
             <section className="remote-card" aria-label="Closing presentation">
               <div className="remote-section-row">
                 <span className="remote-card-label">Closing Presentation</span>
-                <span className="remote-mono-hint">3D Spine</span>
+                <span className="remote-mono-hint">3D Finale</span>
               </div>
               <button
                 type="button"

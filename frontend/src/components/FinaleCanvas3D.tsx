@@ -10,35 +10,96 @@ export interface FinaleCanvas3DProps {
   algorithm: AlgorithmId;
   startNodeId: string;
   reduceMotion: boolean;
+  paused: boolean;
   replayNonce: number;
   pulseNonce: number;
+  onCanvasPulse?: () => void;
 }
 
-interface Node3D {
+interface BoardNode3D {
   node: GraphNode;
-  startPos: THREE.Vector3;
-  targetPos: THREE.Vector3;
+  boardPos: THREE.Vector3;
   orderRank: number;
+  isStart: boolean;
 }
 
-const VIEW_W = 1000;
-const VIEW_H = 620;
+const BOARD_W = 11.4;
+const BOARD_D = 7.0;
+const CAMERA_FOV_DEG = 38;
+const TAN_HALF_FOV_Y = Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV_DEG * 0.5));
 
-function mapSvgToWorld(x: number, y: number, z: number): THREE.Vector3 {
-  const wx = ((x - VIEW_W / 2) / VIEW_W) * 12.8;
-  const wy = -((y - VIEW_H / 2) / VIEW_H) * 7.8;
-  return new THREE.Vector3(wx, wy, z);
+/**
+ * Normalizes raw graph SVG coordinates onto the architectural drafting board XZ plane,
+ * preserving exact relative topology and geographic orientation.
+ */
+function computeBoardTransform(nodes: GraphNode[]): {
+  toBoard: (x: number, y: number) => THREE.Vector3;
+  boardW: number;
+  boardD: number;
+} {
+  if (nodes.length === 0) {
+    return {
+      toBoard: () => new THREE.Vector3(0, 0, 0),
+      boardW: BOARD_W,
+      boardD: BOARD_D,
+    };
+  }
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const n of nodes) {
+    if (n.x < minX) minX = n.x;
+    if (n.x > maxX) maxX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.y > maxY) maxY = n.y;
+  }
+
+  const spanX = Math.max(180, maxX - minX);
+  const spanY = Math.max(120, maxY - minY);
+  const cx = (minX + maxX) * 0.5;
+  const cy = (minY + maxY) * 0.5;
+
+  const usableW = BOARD_W - 2.2;
+  const usableD = BOARD_D - 1.6;
+  const scale = Math.min(usableW / spanX, usableD / spanY);
+
+  return {
+    toBoard: (x: number, y: number) =>
+      new THREE.Vector3((x - cx) * scale, 0, (y - cy) * scale),
+    boardW: BOARD_W,
+    boardD: BOARD_D,
+  };
 }
 
-/** Computes each node's 3D orbital crown position well outside the central typography sanctuary (r >= 4.25). */
-function computeOrbitalCrownPos(index: number, total: number, isStart: boolean): THREE.Vector3 {
-  const safeTotal = Math.max(1, total);
-  const angle = (index / safeTotal) * Math.PI * 2 - Math.PI * 0.5;
-  const radius = isStart ? 4.25 : 4.3 + (index % 2) * 0.25;
-  const x = Math.cos(angle) * radius;
-  const y = Math.sin(angle) * radius;
-  const z = Math.sin(angle * 2.0 + index * 0.6) * 0.65;
-  return new THREE.Vector3(x, y, z);
+/**
+ * Computes overhead and settled isometric camera framing so the entire architectural
+ * drafting board fits cleanly in the middle stage between the header and telemetry dock.
+ */
+function computeBoardCameraPose(aspect: number): {
+  overheadDist: number;
+  isoDist: number;
+  lookAtZ: number;
+  lookAtY: number;
+} {
+  const safeAspect = Math.max(0.4, aspect);
+  const tanHalfFovX = TAN_HALF_FOV_Y * safeAspect;
+
+  // Board bounding radius in tilted isometric view (roughly 11.4 x 7.0 slab rotated slightly)
+  const reqHalfW = 6.5;
+  const reqHalfH = safeAspect < 1 ? 5.6 : 4.45;
+  const distV = reqHalfH / TAN_HALF_FOV_Y;
+  const distH = reqHalfW / tanHalfFovX;
+  const isoDist = Math.min(34.0, Math.max(13.8, distV, distH));
+  const overheadDist = Math.min(32.0, Math.max(12.2, (BOARD_D * 0.68) / TAN_HALF_FOV_Y, (BOARD_W * 0.62) / tanHalfFovX));
+
+  // Shift look target slightly toward +Z so the board centers cleanly in the open window
+  // between the top editorial header and the bottom telemetry strip / dock.
+  const lookAtZ = safeAspect < 1 ? 0.58 : 0.36;
+  const lookAtY = safeAspect < 1 ? 0.05 : 0.08;
+
+  return { overheadDist, isoDist, lookAtZ, lookAtY };
 }
 
 function computeWaveOrder(
@@ -47,9 +108,8 @@ function computeWaveOrder(
   mstSet: Set<string>,
   algorithm: AlgorithmId,
   startNodeId: string,
-): { nodeRanks: Map<string, number>; dfsRanks: Map<string, number>; edgeRanks: Map<string, number> } {
+): { nodeRanks: Map<string, number>; edgeRanks: Map<string, number> } {
   const nodeRanks = new Map<string, number>();
-  const dfsRanks = new Map<string, number>();
   const edgeRanks = new Map<string, number>();
 
   const adj = new Map<string, Array<{ to: string; eid: string }>>();
@@ -60,22 +120,7 @@ function computeWaveOrder(
     adj.get(e.v)?.push({ to: e.u, eid: e.id });
   }
 
-  // DFS pre-order places connected tree branches adjacently around the outer crown.
   const seed = nodes.some((n) => n.id === startNodeId) ? startNodeId : nodes[0]?.id;
-  const visitedDfs = new Set<string>();
-  const visitDfs = (uid: string) => {
-    visitedDfs.add(uid);
-    dfsRanks.set(uid, dfsRanks.size);
-    for (const nb of adj.get(uid) ?? []) {
-      if (!visitedDfs.has(nb.to)) {
-        visitDfs(nb.to);
-      }
-    }
-  };
-  if (seed) visitDfs(seed);
-  for (const n of nodes) {
-    if (!visitedDfs.has(n.id)) visitDfs(n.id);
-  }
 
   if (algorithm === "prims") {
     const queue: string[] = [];
@@ -100,7 +145,7 @@ function computeWaveOrder(
     for (const n of nodes) {
       if (!nodeRanks.has(n.id)) nodeRanks.set(n.id, nodeRanks.size);
     }
-    return { nodeRanks, dfsRanks, edgeRanks };
+    return { nodeRanks, edgeRanks };
   }
 
   const mstEdges = edges
@@ -109,18 +154,20 @@ function computeWaveOrder(
     .sort((a, b) => a.weight - b.weight);
   mstEdges.forEach((e, idx) => {
     edgeRanks.set(e.id, idx);
-    if (!nodeRanks.has(e.u)) nodeRanks.set(e.u, idx * 0.4);
-    if (!nodeRanks.has(e.v)) nodeRanks.set(e.v, idx * 0.4 + 0.25);
+    if (!nodeRanks.has(e.u)) nodeRanks.set(e.u, idx * 0.45);
+    if (!nodeRanks.has(e.v)) nodeRanks.set(e.v, idx * 0.45 + 0.25);
   });
   for (const n of nodes) {
     if (!nodeRanks.has(n.id)) nodeRanks.set(n.id, nodeRanks.size);
   }
-  return { nodeRanks, dfsRanks, edgeRanks };
+  return { nodeRanks, edgeRanks };
 }
 
 /**
- * Software 2D fallback executing an identical autonomous morph from the live
- * MST graph into a revolving optical constellation halo when WebGL is absent.
+ * 2D Isometric Architectural Relief Fallback:
+ * projects the exact solved topology onto a Daylight Mineral drafting plate with
+ * ground grid, pruning candidate cables, elevated emerald MST bridges, machined
+ * hub pylons, and concentric signal ripples when WebGL is unavailable.
  */
 function mountCanvas2DFallback(
   container: HTMLDivElement,
@@ -130,34 +177,43 @@ function mountCanvas2DFallback(
   algorithm: AlgorithmId,
   startNodeId: string,
   reduceMotion: boolean,
-): { triggerPulse: () => void; replay: () => void; cleanup: () => void } {
+  initialPaused: boolean,
+): {
+  triggerPulse: () => void;
+  replay: () => void;
+  setPaused: (nextPaused: boolean) => void;
+  cleanup: () => void;
+} {
   const canvas = document.createElement("canvas");
   canvas.style.display = "block";
   canvas.style.width = "100%";
   canvas.style.height = "100%";
-  container.innerHTML = "";
-  container.appendChild(canvas);
+  container.replaceChildren(canvas);
 
   const ctx = canvas.getContext("2d");
   let rafId = 0;
   let pulseStrength = 0;
-  let startTime = performance.now();
+  let waveProgress = 0;
+  let paused = initialPaused;
+  let sceneElapsed = reduceMotion ? 2.6 : 0;
+  let lastNow = performance.now();
 
-  const mstEdges = edges.filter((e) => mstSet.has(e.id));
-  const nodeEntries = nodes.map((n, idx) => ({
+  const { toBoard } = computeBoardTransform(nodes);
+  const { edgeRanks, nodeRanks } = computeWaveOrder(nodes, edges, mstSet, algorithm, startNodeId);
+
+  const nodeEntries = nodes.map((n) => ({
     node: n,
-    idx,
+    board: toBoard(n.x, n.y),
+    rank: nodeRanks.get(n.id) ?? 0,
     isStart: algorithm === "prims" && n.id === startNodeId,
   }));
-  const nodeById = new Map(nodeEntries.map((item) => [item.node.id, item]));
+  const nodeMap = new Map(nodeEntries.map((item) => [item.node.id, item]));
+  const startEntry = nodeEntries.find((item) => item.isStart);
+  const waveOrigin = startEntry ? { x: startEntry.board.x, z: startEntry.board.z } : { x: 0, z: 0 };
 
-  const particles = Array.from({ length: 140 }, (_, i) => ({
-    angle: (i / 140) * Math.PI * 2,
-    ring: 0.26 + ((i * 37) % 100) / 100 * 0.26,
-    speed: 0.14 + (i % 5) * 0.04,
-    r: 1.1 + (i % 3) * 0.85,
-    amber: i % 4 === 0,
-  }));
+  const mstEdges = edges.filter((e) => mstSet.has(e.id));
+  const unusedEdges = edges.filter((e) => !mstSet.has(e.id));
+  const maxEdgeRank = Math.max(1, mstEdges.length - 1);
 
   const resize = () => {
     const w = Math.max(container.clientWidth, window.innerWidth, 320);
@@ -170,130 +226,319 @@ function mountCanvas2DFallback(
 
   const drawFrame = (now: number) => {
     if (!ctx) return;
+    const rawDt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
+    lastNow = now;
+
+    if (!reduceMotion && !paused && !document.hidden) {
+      sceneElapsed += rawDt;
+    }
+    if (pulseStrength > 0) {
+      pulseStrength = Math.max(0, pulseStrength - rawDt * 1.15);
+    }
+    if (waveProgress > 0) {
+      waveProgress += rawDt * 1.05;
+      if (waveProgress >= 1.25) waveProgress = 0;
+    }
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = canvas.width / dpr;
     const h = canvas.height / dpr;
-    const elapsed = reduceMotion ? 3.5 : (now - startTime) / 1000;
-    const morphRaw = reduceMotion ? 1 : Math.max(0, Math.min(1, (elapsed - 0.38) / 1.15));
-    const morph = morphRaw * morphRaw * (3 - 2 * morphRaw);
-    const rot = reduceMotion ? 0 : Math.max(0, elapsed - 0.5) * 0.18;
-    pulseStrength = Math.max(0, pulseStrength - 0.02);
+    const elapsed = reduceMotion ? 2.6 : sceneElapsed;
 
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.fillStyle = "#090D0B";
-    ctx.fillRect(0, 0, w, h);
+    const tiltRaw = reduceMotion ? 1 : Math.max(0, Math.min(1, (elapsed - 0.12) / 1.15));
+    const tilt = tiltRaw * tiltRaw * (3 - 2 * tiltRaw);
+    const pruneAlpha = reduceMotion ? 0 : Math.max(0, 1 - Math.max(0, elapsed - 0.25) / 0.72);
+    const liftT = reduceMotion ? 1 : Math.max(0, Math.min(1, (elapsed - 0.35) / 0.95));
+    const lift = liftT * liftT * (3 - 2 * liftT);
 
-    // Atmospheric emerald-amber core bloom
-    const minDim = Math.min(w, h);
-    const bgGlow = ctx.createRadialGradient(w * 0.5, h * 0.5, minDim * 0.04, w * 0.5, h * 0.5, minDim * 0.62);
-    bgGlow.addColorStop(0, `rgba(16, 185, 129, ${0.18 + pulseStrength * 0.14})`);
-    bgGlow.addColorStop(0.55, "rgba(8, 127, 91, 0.06)");
-    bgGlow.addColorStop(1, "rgba(9, 13, 11, 0)");
-    ctx.fillStyle = bgGlow;
-    ctx.fillRect(0, 0, w, h);
+    const yaw = reduceMotion ? 0.18 : 0.18 * tilt + Math.sin(elapsed * 0.35) * 0.04 * tilt;
+    const cy = Math.cos(yaw);
+    const sy = Math.sin(yaw);
+    const foreshorten = 1 - tilt * 0.42;
+    const boardScale = Math.min((w * 0.84) / BOARD_W, (h * 0.56) / BOARD_D);
+    const cxScreen = w * 0.5;
+    const cyScreen = h * (w < h ? 0.49 : 0.51);
 
-    const sc = Math.min((w * 0.78) / VIEW_W, (h * 0.72) / VIEW_H);
-    const ox = (w - VIEW_W * sc) * 0.5;
-    const oy = (h - VIEW_H * sc) * 0.5;
-
-    const getPos = (item: { node: GraphNode; idx: number; isStart: boolean }) => {
-      const mx = ox + item.node.x * sc;
-      const my = oy + item.node.y * sc;
-      const a = (item.idx / Math.max(1, nodes.length)) * Math.PI * 2 + rot;
-      const rad = minDim * (item.isStart ? 0.31 : 0.36 + (item.idx % 3) * 0.035);
-      const tx = w * 0.5 + Math.cos(a) * rad * 1.18;
-      const ty = h * 0.5 + Math.sin(a) * rad * 0.78;
+    const project = (bx: number, by: number, bz: number) => {
+      const rx = bx * cy - bz * sy;
+      const rz = bx * sy + bz * cy;
       return {
-        x: mx + (tx - mx) * morph,
-        y: my + (ty - my) * morph,
+        x: cxScreen + rx * boardScale,
+        y: cyScreen + rz * boardScale * foreshorten - by * boardScale * (0.35 + tilt * 0.65),
       };
     };
 
-    mstEdges.forEach((e, idx) => {
-      const a = nodeById.get(e.u);
-      const b = nodeById.get(e.v);
-      if (!a || !b) return;
-      const pa = getPos(a);
-      const pb = getPos(b);
-      const cx = (pa.x + pb.x) * 0.5 + Math.sin(idx + rot) * 26 * morph;
-      const cy = (pa.y + pb.y) * 0.5 - 32;
+    ctx.save();
+    ctx.scale(dpr, dpr);
 
-      ctx.strokeStyle = `rgba(16, 185, 129, ${0.22 + pulseStrength * 0.25})`;
-      ctx.lineWidth = 9;
+    // Daylight Mineral Light-Table canvas background
+    const bgGrad = ctx.createRadialGradient(cxScreen, cyScreen, 20, cxScreen, cyScreen, Math.max(w, h) * 0.72);
+    bgGrad.addColorStop(0, "#FAF8F3");
+    bgGrad.addColorStop(0.65, "#EFECE4");
+    bgGrad.addColorStop(1, "#EAE5DB");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Tilted Architectural Drafting Slab
+    const hw = BOARD_W * 0.5;
+    const hd = BOARD_D * 0.5;
+    const c1 = project(-hw, 0, -hd);
+    const c2 = project(hw, 0, -hd);
+    const c3 = project(hw, 0, hd);
+    const c4 = project(-hw, 0, hd);
+
+    // Slab soft shadow + bevel edge
+    ctx.fillStyle = "rgba(24, 26, 24, 0.08)";
+    ctx.beginPath();
+    ctx.moveTo(c1.x, c1.y + 12 * tilt);
+    ctx.lineTo(c2.x, c2.y + 12 * tilt);
+    ctx.lineTo(c3.x, c3.y + 14 * tilt);
+    ctx.lineTo(c4.x, c4.y + 14 * tilt);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#FAF8F3";
+    ctx.strokeStyle = "#B5AE9E";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(c1.x, c1.y);
+    ctx.lineTo(c2.x, c2.y);
+    ctx.lineTo(c3.x, c3.y);
+    ctx.lineTo(c4.x, c4.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Precision architectural drafting grid clipped inside slab
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(c1.x, c1.y);
+    ctx.lineTo(c2.x, c2.y);
+    ctx.lineTo(c3.x, c3.y);
+    ctx.lineTo(c4.x, c4.y);
+    ctx.closePath();
+    ctx.clip();
+
+    ctx.strokeStyle = "#E6E0D3";
+    ctx.lineWidth = 1;
+    for (let gx = -5; gx <= 5; gx++) {
+      const p0 = project(gx, 0, -hd);
+      const p1 = project(gx, 0, hd);
       ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.quadraticCurveTo(cx, cy, pb.x, pb.y);
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
       ctx.stroke();
-
-      ctx.strokeStyle = pulseStrength > 0.2 ? "#FBBF24" : "#34D399";
-      ctx.lineWidth = 2.4;
+    }
+    for (let gz = -3; gz <= 3; gz++) {
+      const p0 = project(-hw, 0, gz);
+      const p1 = project(hw, 0, gz);
       ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.quadraticCurveTo(cx, cy, pb.x, pb.y);
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
       ctx.stroke();
-
-      const t = (elapsed * 0.65 + idx * 0.14) % 1;
-      const inv = 1 - t;
-      const sx = inv * inv * pa.x + 2 * inv * t * cx + t * t * pb.x;
-      const sy = inv * inv * pa.y + 2 * inv * t * cy + t * t * pb.y;
-      ctx.fillStyle = "#FDE68A";
-      ctx.beginPath();
-      ctx.arc(sx, sy, 3.2 + pulseStrength * 2, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    for (const item of nodeEntries) {
-      const pt = getPos(item);
-      ctx.fillStyle = item.isStart ? "#F59E0B" : "#34D399";
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, item.isStart ? 5.5 : 4.2, 0, Math.PI * 2);
-      ctx.fill();
     }
 
-    for (const p of particles) {
-      const a = p.angle + elapsed * p.speed;
-      const px = w * 0.5 + Math.cos(a) * minDim * p.ring * 1.25;
-      const py = h * 0.5 + Math.sin(a) * minDim * p.ring * 0.85;
-      ctx.fillStyle = p.amber ? "rgba(251, 191, 36, 0.58)" : "rgba(52, 211, 153, 0.5)";
+    // Concentric radar shockwave on board floor
+    if (waveProgress > 0) {
+      const maxR = Math.hypot(BOARD_W, BOARD_D) * 0.72;
+      const rWorld = waveProgress * maxR;
+      const alpha = Math.max(0, (1 - waveProgress / 1.25) * 0.55);
+      ctx.strokeStyle = `rgba(8, 127, 91, ${alpha})`;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(px, py, p.r, 0, Math.PI * 2);
+      for (let s = 0; s <= 48; s++) {
+        const ang = (s / 48) * Math.PI * 2;
+        const pt = project(waveOrigin.x + Math.cos(ang) * rWorld, 0.01, waveOrigin.z + Math.sin(ang) * rWorld);
+        if (s === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Unused candidate edges retracting onto floor
+    if (pruneAlpha > 0.01) {
+      ctx.strokeStyle = `rgba(201, 42, 42, ${pruneAlpha * 0.42})`;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 5]);
+      for (const e of unusedEdges) {
+        const a = nodeMap.get(e.u);
+        const b = nodeMap.get(e.v);
+        if (!a || !b) continue;
+        const pa = project(a.board.x, 0.02, a.board.z);
+        const pb = project(b.board.x, 0.02, b.board.z);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    // Elevated MST conduits + ground shadow traces
+    mstEdges.forEach((e, idx) => {
+      const a = nodeMap.get(e.u);
+      const b = nodeMap.get(e.v);
+      if (!a || !b) return;
+
+      const rank = edgeRanks.get(e.id) ?? idx;
+      const drawDelay = 0.06 + (rank / maxEdgeRank) * 0.45;
+      const drawProg = reduceMotion ? 1 : Math.max(0, Math.min(1, (elapsed - drawDelay) / 0.45));
+      if (drawProg <= 0.01) return;
+
+      const span = Math.hypot(a.board.x - b.board.x, a.board.z - b.board.z);
+      const peakH = (0.34 + Math.min(0.45, span * 0.065)) * lift;
+      const endH = 0.24 * lift;
+
+      const ptsShadow: Array<{ x: number; y: number }> = [];
+      const ptsBridge: Array<{ x: number; y: number }> = [];
+      const STEPS = 18;
+      for (let s = 0; s <= STEPS; s++) {
+        const t = (s / STEPS) * drawProg;
+        const bx = a.board.x + (b.board.x - a.board.x) * t;
+        const bz = a.board.z + (b.board.z - a.board.z) * t;
+        const arch = endH + Math.sin(t * Math.PI) * peakH;
+        ptsShadow.push(project(bx, 0.01, bz));
+        ptsBridge.push(project(bx, arch, bz));
+      }
+
+      // Ground trench shadow
+      ctx.strokeStyle = "rgba(8, 127, 91, 0.18)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ptsShadow.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+
+      // Elevated Viridian Emerald fiber conduit
+      ctx.strokeStyle = pulseStrength > 0.25 ? "#0B9E72" : "#087F5B";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ptsBridge.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+
+      // Traveling optical signal dot along elevated conduit
+      if (drawProg > 0.45) {
+        const pulseT = (elapsed * 0.55 + idx * 0.17) % 1;
+        const bx = a.board.x + (b.board.x - a.board.x) * pulseT;
+        const bz = a.board.z + (b.board.z - a.board.z) * pulseT;
+        const arch = endH + Math.sin(pulseT * Math.PI) * peakH;
+        const sp = project(bx, arch, bz);
+        ctx.fillStyle = pulseStrength > 0.2 ? "#F59E0B" : "#C76A08";
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 3.6 + pulseStrength * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Depth-sorted architectural hub pylons
+    const sortedHubs = nodeEntries
+      .slice()
+      .sort((a, b) => {
+        const za = a.board.x * sy + a.board.z * cy;
+        const zb = b.board.x * sy + b.board.z * cy;
+        return za - zb;
+      });
+
+    for (const item of sortedHubs) {
+      const base = project(item.board.x, 0.01, item.board.z);
+      const topH = (item.isStart ? 0.52 : 0.34) * lift;
+      const top = project(item.board.x, topH, item.board.z);
+
+      // Contact shadow ellipse
+      ctx.fillStyle = "rgba(24, 26, 24, 0.14)";
+      ctx.beginPath();
+      ctx.ellipse(base.x, base.y, 10, 6, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Pylon column
+      ctx.strokeStyle = item.isStart ? "#181A18" : "#D4CDC0";
+      ctx.lineWidth = item.isStart ? 10 : 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(base.x, base.y);
+      ctx.lineTo(top.x, top.y);
+      ctx.stroke();
+
+      // Top cap disc
+      ctx.fillStyle = item.isStart ? "#C76A08" : "#087F5B";
+      ctx.beginPath();
+      ctx.arc(top.x, top.y, item.isStart ? 6.5 : 5.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#FAF8F3";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(top.x, top.y, item.isStart ? 6.5 : 5.2, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     ctx.restore();
-    if (!reduceMotion) {
+
+    const pulseOngoing = pulseStrength > 0.005 || waveProgress > 0;
+    const shouldContinue = !document.hidden && ((!reduceMotion && !paused) || pulseOngoing);
+    if (shouldContinue) {
       rafId = window.requestAnimationFrame(drawFrame);
+    } else {
+      rafId = 0;
     }
   };
 
+  const ensureLoopRunning = () => {
+    if (rafId !== 0 || document.hidden) return;
+    lastNow = performance.now();
+    rafId = window.requestAnimationFrame(drawFrame);
+  };
+
   window.addEventListener("resize", resize);
-  if (reduceMotion) {
+  const onVis = () => {
+    if (!document.hidden && ((!reduceMotion && !paused) || pulseStrength > 0.005 || waveProgress > 0)) {
+      ensureLoopRunning();
+    }
+  };
+  document.addEventListener("visibilitychange", onVis);
+
+  if (reduceMotion || paused) {
     drawFrame(performance.now());
   } else {
-    rafId = window.requestAnimationFrame(drawFrame);
+    ensureLoopRunning();
   }
 
   return {
     triggerPulse: () => {
+      if (reduceMotion) return;
       pulseStrength = 1;
+      waveProgress = 0.02;
+      ensureLoopRunning();
     },
     replay: () => {
-      startTime = performance.now();
+      sceneElapsed = 0;
+      paused = false;
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+      ensureLoopRunning();
+    },
+    setPaused: (nextPaused: boolean) => {
+      if (paused === nextPaused) return;
+      paused = nextPaused;
+      if (!paused && !reduceMotion) {
+        ensureLoopRunning();
+      }
     },
     cleanup: () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
-      container.innerHTML = "";
+      document.removeEventListener("visibilitychange", onVis);
+      container.replaceChildren();
     },
   };
 }
 
 /**
- * Autonomous Three.js 3D optical morph stage: opens aligned to the demonstrated
- * flat MST graph, ignites fiber edges in algorithmic order, dissolves unused mesh
- * cables into orbiting gold/emerald filaments, and smoothly vertex-morphs every
- * MST conduit and hub into a revolving celestial 3D optical fiber crown.
+ * Daylight Mineral Isometric 3D Topology Relief:
+ * starts top-down aligned to the solved graph, smoothly tilts into an architectural
+ * 3D drafting board perspective, retracts rejected candidate edges onto the mineral slab,
+ * extrudes machined hub pylons (with Solar Amber START beacon) and elevated Viridian
+ * Emerald MST fiber bridges in algorithmic order, and streams optical signal packets.
  */
 export function FinaleCanvas3D({
   nodes,
@@ -302,14 +547,19 @@ export function FinaleCanvas3D({
   algorithm,
   startNodeId,
   reduceMotion,
+  paused,
   replayNonce,
   pulseNonce,
+  onCanvasPulse,
 }: FinaleCanvas3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const pausedRef = useRef<boolean>(paused);
+  pausedRef.current = paused;
 
   const sceneDriversRef = useRef<{
     replay: () => void;
     triggerPulse: (intensity?: number) => void;
+    setPaused: (nextPaused: boolean) => void;
   } | null>(null);
 
   useEffect(() => {
@@ -334,6 +584,7 @@ export function FinaleCanvas3D({
         algorithm,
         startNodeId,
         reduceMotion,
+        pausedRef.current,
       );
       sceneDriversRef.current = fallback;
       return () => {
@@ -348,269 +599,256 @@ export function FinaleCanvas3D({
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     renderer.setPixelRatio(dpr);
-    renderer.setSize(width, height);
+    renderer.setSize(width, height, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
-    container.innerHTML = "";
-    container.appendChild(renderer.domElement);
+    renderer.toneMappingExposure = 1.04;
+    container.replaceChildren(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090d0b);
-    scene.fog = new THREE.FogExp2(0x090d0b, 0.022);
+    scene.background = new THREE.Color(0xeae5db);
+    scene.fog = new THREE.Fog(0xeae5db, 28, 56);
 
-    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 90);
-    camera.position.set(0, 0, 13.5);
-    camera.lookAt(0, 0, 0);
+    const initialAspect = width / height;
+    const camPose = computeBoardCameraPose(initialAspect);
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, initialAspect, 0.1, 100);
 
     const geometries: THREE.BufferGeometry[] = [];
     const materials: THREE.Material[] = [];
     const textures: THREE.Texture[] = [];
 
-    // Generate clean additive halo sprite texture offline
-    const spriteCanvas = document.createElement("canvas");
-    spriteCanvas.width = 64;
-    spriteCanvas.height = 64;
-    const sCtx = spriteCanvas.getContext("2d");
+    // Soft baked radial shadow sprite texture for board & pylons (Daylight ambient occlusion)
+    const shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = 128;
+    shadowCanvas.height = 128;
+    const sCtx = shadowCanvas.getContext("2d");
     if (sCtx) {
-      const grad = sCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
-      grad.addColorStop(0, "rgba(255, 255, 255, 1)");
-      grad.addColorStop(0.35, "rgba(255, 255, 255, 0.5)");
-      grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      const grad = sCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+      grad.addColorStop(0, "rgba(24, 26, 24, 0.28)");
+      grad.addColorStop(0.55, "rgba(24, 26, 24, 0.10)");
+      grad.addColorStop(1, "rgba(24, 26, 24, 0)");
       sCtx.fillStyle = grad;
-      sCtx.fillRect(0, 0, 64, 64);
+      sCtx.fillRect(0, 0, 128, 128);
     }
-    const glowTexture = new THREE.CanvasTexture(spriteCanvas);
-    textures.push(glowTexture);
+    const contactShadowTex = new THREE.CanvasTexture(shadowCanvas);
+    textures.push(contactShadowTex);
 
-    // Subtle deep mineral depth haze backdrop (no distracting square checkerboard grid!)
-    const auraGeo = new THREE.PlaneGeometry(34, 24, 1, 1);
-    geometries.push(auraGeo);
-    const auraBackdropMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: {
-        uTime: { value: 0 },
-        uPulse: { value: 0 },
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform float uPulse;
-        varying vec2 vUv;
-        void main() {
-          vec2 c = (vUv - 0.5) * vec2(1.55, 1.0);
-          float d = length(c);
-          float breathe = 0.88 + 0.12 * sin(uTime * 0.9);
-          float coreHalo = exp(-d * d * 4.2) * breathe;
-          float outerMist = exp(-d * 1.9) * 0.45;
-          vec3 emerald = vec3(0.05, 0.48, 0.34);
-          vec3 amber = vec3(0.95, 0.60, 0.12);
-          vec3 col = emerald * (coreHalo * 0.68 + outerMist * 0.32) + amber * (uPulse * coreHalo * 0.6);
-          float alpha = clamp(coreHalo * 0.48 + outerMist * 0.22, 0.0, 0.85);
-          gl_FragColor = vec4(col, alpha);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-    });
-    materials.push(auraBackdropMat);
-    const auraPlane = new THREE.Mesh(auraGeo, auraBackdropMat);
-    auraPlane.position.set(0, 0, -4.5);
-    scene.add(auraPlane);
-
-    scene.add(new THREE.HemisphereLight(0xfaf8f3, 0x0f241c, 1.4));
-    const keyLight = new THREE.DirectionalLight(0xfaf8f3, 1.7);
-    keyLight.position.set(4, 6, 11);
+    // Architectural studio lighting (warm daylight sun + subtle mineral fill + emerald bounce)
+    scene.add(new THREE.HemisphereLight(0xfaf8f3, 0xd4cdc0, 1.55));
+    const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.45);
+    keyLight.position.set(7.5, 13.0, 9.5);
     scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xd9efe6, 0.48);
+    fillLight.position.set(-8.0, 6.0, -7.0);
+    scene.add(fillLight);
 
-    // Master network group: morphs in lockstep from flat map to revolving 3D optical crown
-    const networkGroup = new THREE.Group();
-    scene.add(networkGroup);
+    const boardGroup = new THREE.Group();
+    scene.add(boardGroup);
 
     const mstSet = new Set(mstEdgeIds);
-    const { nodeRanks, dfsRanks, edgeRanks } = computeWaveOrder(
+    const { nodeRanks, edgeRanks } = computeWaveOrder(
       nodes,
       edges,
       mstSet,
       algorithm,
       startNodeId,
     );
+    const { toBoard, boardW, boardD } = computeBoardTransform(nodes);
 
-    const sortedNodes = nodes
-      .slice()
-      .sort((a, b) => (dfsRanks.get(a.id) ?? 0) - (dfsRanks.get(b.id) ?? 0));
-
-    const node3dMap = new Map<string, Node3D>();
-    sortedNodes.forEach((node, idx) => {
-      const rank = nodeRanks.get(node.id) ?? 0;
-      const isStart = algorithm === "prims" && node.id === startNodeId;
-      const startPos = mapSvgToWorld(node.x, node.y, 0.05);
-      const targetPos = computeOrbitalCrownPos(idx, sortedNodes.length, isStart);
-      node3dMap.set(node.id, {
+    const boardNodes = new Map<string, BoardNode3D>();
+    for (const node of nodes) {
+      boardNodes.set(node.id, {
         node,
-        startPos,
-        targetPos,
-        orderRank: rank,
+        boardPos: toBoard(node.x, node.y),
+        orderRank: nodeRanks.get(node.id) ?? 0,
+        isStart: algorithm === "prims" && node.id === startNodeId,
       });
-    });
-
-    // 1. Dissolving candidate mesh wires + 800-particle helical constellation vortex
-    const unusedEdges = edges.filter((e) => !mstSet.has(e.id));
-    const unusedLinePositions: number[] = [];
-    const sparkPositions: number[] = [];
-    const sparkOrbits: number[] = [];
-    const sparkSeeds: number[] = [];
-
-    for (const edge of unusedEdges) {
-      const a = node3dMap.get(edge.u);
-      const b = node3dMap.get(edge.v);
-      if (!a || !b) continue;
-      const pts = new THREE.LineCurve3(a.startPos, b.startPos).getPoints(10);
-      for (let i = 0; i < pts.length - 1; i++) {
-        unusedLinePositions.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
-      }
-      for (let s = 0; s < 14; s++) {
-        const t = (s + 0.5) / 14;
-        const px = a.startPos.x + (b.startPos.x - a.startPos.x) * t;
-        const py = a.startPos.y + (b.startPos.y - a.startPos.y) * t;
-        const pz = a.startPos.z + (b.startPos.z - a.startPos.z) * t;
-        sparkPositions.push(px, py, pz);
-        const orbitAngle = Math.atan2(py, px) + s * 0.4;
-        const orbitR = 3.2 + (s % 5) * 0.65;
-        sparkOrbits.push(
-          Math.cos(orbitAngle) * orbitR * 1.25,
-          Math.sin(orbitAngle) * orbitR * 0.9,
-          Math.sin(orbitAngle * 2.0) * 1.35,
-        );
-        sparkSeeds.push(s * 0.43 + t);
-      }
     }
 
-    // Add outer floating orbital stardust particles
-    for (let i = 0; i < 240; i++) {
-      const ang = (i / 240) * Math.PI * 2;
-      const rStart = 1.8 + ((i * 53) % 100) / 100 * 5.0;
-      sparkPositions.push(
-        Math.cos(ang) * rStart * 1.35,
-        Math.sin(ang) * rStart * 0.85,
-        (((i * 29) % 100) / 100 - 0.5) * 2.4,
-      );
-      const rEnd = 3.4 + ((i * 71) % 100) / 100 * 3.1;
-      sparkOrbits.push(
-        Math.cos(ang + 0.9) * rEnd * 1.35,
-        Math.sin(ang + 0.9) * rEnd * 0.92,
-        Math.cos(ang * 2.0) * 1.45,
-      );
-      sparkSeeds.push(i * 0.31);
-    }
+    const startNodeEntry = Array.from(boardNodes.values()).find((n) => n.isStart);
+    const pulseOrigin = startNodeEntry
+      ? new THREE.Vector2(startNodeEntry.boardPos.x, startNodeEntry.boardPos.z)
+      : new THREE.Vector2(0, 0);
 
-    const unusedLineMat = new THREE.LineBasicMaterial({
-      color: 0x8fa399,
+    // 1. Architectural Mineral Drafting Board Slab + Precision Grid & Shockwave Shader
+    const boardDropGeo = new THREE.PlaneGeometry(boardW + 1.1, boardD + 1.1);
+    boardDropGeo.rotateX(-Math.PI * 0.5);
+    geometries.push(boardDropGeo);
+    const boardDropMat = new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
       transparent: true,
-      opacity: reduceMotion ? 0.0 : 0.28,
-    });
-    materials.push(unusedLineMat);
-    if (unusedLinePositions.length > 0) {
-      const unusedGeo = new THREE.BufferGeometry();
-      unusedGeo.setAttribute("position", new THREE.Float32BufferAttribute(unusedLinePositions, 3));
-      geometries.push(unusedGeo);
-      networkGroup.add(new THREE.LineSegments(unusedGeo, unusedLineMat));
-    }
-
-    const sparkGeo = new THREE.BufferGeometry();
-    sparkGeo.setAttribute("position", new THREE.Float32BufferAttribute(sparkPositions, 3));
-    sparkGeo.setAttribute("aTargetPos", new THREE.Float32BufferAttribute(sparkOrbits, 3));
-    sparkGeo.setAttribute("aSeed", new THREE.Float32BufferAttribute(sparkSeeds, 1));
-    geometries.push(sparkGeo);
-
-    const sparkMat = new THREE.ShaderMaterial({
-      transparent: true,
+      opacity: 0.42,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+    });
+    materials.push(boardDropMat);
+    const boardDropMesh = new THREE.Mesh(boardDropGeo, boardDropMat);
+    boardDropMesh.position.set(0.18, -0.24, 0.22);
+    boardGroup.add(boardDropMesh);
+
+    const slabGeo = new THREE.BoxGeometry(boardW, 0.16, boardD);
+    geometries.push(slabGeo);
+    const slabSideMat = new THREE.MeshStandardMaterial({
+      color: 0xd9d2c4,
+      roughness: 0.88,
+      metalness: 0.04,
+    });
+    const slabBottomMat = new THREE.MeshStandardMaterial({
+      color: 0xcbc3b3,
+      roughness: 0.92,
+      metalness: 0.02,
+    });
+    const slabTopMat = new THREE.ShaderMaterial({
       uniforms: {
-        uTime: { value: 0 },
-        uMorph: { value: reduceMotion ? 1.0 : 0.0 },
-        uPixelRatio: { value: dpr },
-        uPulse: { value: 0.0 },
+        uBoardSize: { value: new THREE.Vector2(boardW, boardD) },
+        uWaveOrigin: { value: pulseOrigin },
+        uWaveProgress: { value: 0 },
+        uWaveStrength: { value: 0 },
+        uPulse: { value: 0 },
       },
       vertexShader: /* glsl */ `
-        attribute vec3 aTargetPos;
-        attribute float aSeed;
-        uniform float uTime;
-        uniform float uMorph;
-        uniform float uPixelRatio;
-        varying float vAlpha;
-        varying float vSeed;
-
+        varying vec2 vUv;
+        varying vec3 vLocalPos;
         void main() {
-          vSeed = aSeed;
-          float m = smoothstep(0.0, 1.0, uMorph);
-          vec3 p = mix(position, aTargetPos, m);
-          float swirl = uTime * (0.22 + fract(aSeed) * 0.24) * m;
-          float c = cos(swirl);
-          float s = sin(swirl);
-          vec3 orbited = vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z + sin(uTime + aSeed * 5.0) * 0.25 * m);
-          vec4 mvPosition = modelViewMatrix * vec4(orbited, 1.0);
-          gl_Position = projectionMatrix * mvPosition;
-          gl_PointSize = (26.0 + 16.0 * sin(aSeed * 6.0)) * uPixelRatio / max(1.0, -mvPosition.z);
-          vAlpha = mix(0.18, 0.88, m) * (0.58 + 0.42 * sin(uTime * 2.2 + aSeed * 8.0));
+          vUv = uv;
+          vLocalPos = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: /* glsl */ `
+        uniform vec2 uBoardSize;
+        uniform vec2 uWaveOrigin;
+        uniform float uWaveProgress;
+        uniform float uWaveStrength;
         uniform float uPulse;
-        varying float vAlpha;
-        varying float vSeed;
+        varying vec2 vUv;
+        varying vec3 vLocalPos;
 
         void main() {
-          float d = length(gl_PointCoord - vec2(0.5));
-          if (d > 0.5) discard;
-          float soft = pow(1.0 - d * 2.0, 1.8);
-          vec3 emerald = vec3(0.24, 0.96, 0.70);
-          vec3 amber = vec3(0.99, 0.72, 0.22);
-          vec3 col = mix(emerald, amber, step(0.66, fract(vSeed * 3.17))) * (1.0 + uPulse * 0.8);
-          gl_FragColor = vec4(col, soft * vAlpha);
+          vec2 worldXZ = vec2(vLocalPos.x, vLocalPos.z);
+
+          // Warm vellum drafting plate base (#FAF8F3) with subtle edge warmth
+          vec3 plateBase = vec3(0.980, 0.972, 0.953);
+          vec3 plateEdge = vec3(0.937, 0.918, 0.878);
+          float edgeDist = max(abs(vUv.x - 0.5) * 2.0, abs(vUv.y - 0.5) * 2.0);
+          vec3 col = mix(plateBase, plateEdge, smoothstep(0.62, 1.0, edgeDist));
+
+          // Minor (0.5 unit) and major (1.5 unit) architectural grid lines
+          vec2 minorCell = abs(fract(worldXZ * 2.0 - 0.5) - 0.5) / max(vec2(0.001), fwidth(worldXZ * 2.0));
+          float minorLine = 1.0 - min(min(minorCell.x, minorCell.y), 1.0);
+
+          vec2 majorCell = abs(fract(worldXZ * 0.6667 - 0.5) - 0.5) / max(vec2(0.001), fwidth(worldXZ * 0.6667));
+          float majorLine = 1.0 - min(min(majorCell.x, majorCell.y), 1.0);
+
+          vec3 minorCol = vec3(0.898, 0.878, 0.827);
+          vec3 majorCol = vec3(0.824, 0.796, 0.737);
+          col = mix(col, minorCol, minorLine * 0.55);
+          col = mix(col, majorCol, majorLine * 0.75);
+
+          // Crisp outer registration border hairline + corner L-brackets inside slab margin
+          vec2 borderInset = abs(worldXZ) - (uBoardSize * 0.5 - vec2(0.24));
+          float borderLine = 1.0 - smoothstep(0.0, 0.032, abs(max(borderInset.x, borderInset.y)));
+          col = mix(col, vec3(0.710, 0.682, 0.620), borderLine * 0.85);
+
+          vec2 cornerDist = abs(abs(worldXZ) - (uBoardSize * 0.5 - vec2(0.42)));
+          float cornerMark = (1.0 - smoothstep(0.0, 0.025, min(cornerDist.x, cornerDist.y)))
+            * (1.0 - step(0.18, max(cornerDist.x, cornerDist.y)));
+          col = mix(col, vec3(0.550, 0.525, 0.470), cornerMark * 0.72);
+
+          // Concentric Viridian Emerald + Solar Amber radar pulse across drafting plate
+          float dOrigin = length(worldXZ - uWaveOrigin);
+          float maxRad = length(uBoardSize) * 0.78;
+          float waveR = uWaveProgress * maxRad;
+          float ringDist = abs(dOrigin - waveR);
+          float ring = exp(-pow(ringDist * 3.8, 2.0)) * uWaveStrength;
+          float originGlow = exp(-dOrigin * dOrigin * 1.4) * uPulse * 0.18;
+
+          vec3 emerald = vec3(0.031, 0.498, 0.357);
+          vec3 amber = vec3(0.780, 0.416, 0.031);
+          col = mix(col, emerald, min(0.45, ring * 0.48 + originGlow));
+          col = mix(col, amber, min(0.32, ring * 0.25));
+
+          gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
       `,
     });
-    materials.push(sparkMat);
-    networkGroup.add(new THREE.Points(sparkGeo, sparkMat));
+    materials.push(slabSideMat, slabBottomMat, slabTopMat);
 
-    // 2. Vertex-Morphing Dual-Layer MST Conduits (Map Topology -> 3D Orbital Fiber Crown)
-    const tubeVertexShader = /* glsl */ `
-      attribute vec3 aTargetPos;
-      attribute vec3 aTargetNormal;
-      uniform float uMorph;
+    // BoxGeometry face order: +x, -x, +y (top), -y (bottom), +z, -z
+    const slabMesh = new THREE.Mesh(slabGeo, [
+      slabSideMat,
+      slabSideMat,
+      slabTopMat,
+      slabBottomMat,
+      slabSideMat,
+      slabSideMat,
+    ]);
+    slabMesh.position.set(0, -0.08, 0);
+    boardGroup.add(slabMesh);
+
+    // 2. Rejected / Unused Candidate Cables on the Drafting Floor (Retract/Prune during Act 2)
+    const unusedEdges = edges.filter((e) => !mstSet.has(e.id));
+    const unusedEntries: Array<{
+      line: THREE.Line;
+      mat: THREE.LineDashedMaterial;
+      start: THREE.Vector3;
+      end: THREE.Vector3;
+      delay: number;
+    }> = [];
+
+    unusedEdges.forEach((edge, idx) => {
+      const a = boardNodes.get(edge.u);
+      const b = boardNodes.get(edge.v);
+      if (!a || !b) return;
+
+      const pA = new THREE.Vector3(a.boardPos.x, 0.02, a.boardPos.z);
+      const pB = new THREE.Vector3(b.boardPos.x, 0.02, b.boardPos.z);
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([pA, pB]);
+      geometries.push(lineGeo);
+
+      const lineMat = new THREE.LineDashedMaterial({
+        color: 0xc92a2a,
+        dashSize: 0.16,
+        gapSize: 0.12,
+        transparent: true,
+        opacity: reduceMotion ? 0.0 : 0.42,
+      });
+      materials.push(lineMat);
+
+      const line = new THREE.Line(lineGeo, lineMat);
+      line.computeLineDistances();
+      line.visible = !reduceMotion;
+      boardGroup.add(line);
+
+      unusedEntries.push({
+        line,
+        mat: lineMat,
+        start: pA,
+        end: pB,
+        delay: 0.16 + (idx / Math.max(1, unusedEdges.length)) * 0.42,
+      });
+    });
+
+    // 3. Elevated Taut Viridian Emerald MST Fiber Conduits + Floor Shadow Traces
+    const mstEdges = edges.filter((e) => mstSet.has(e.id));
+    const maxEdgeRank = Math.max(1, mstEdges.length - 1);
+
+    const conduitVertexShader = /* glsl */ `
+      uniform float uLift;
+      attribute vec3 aBasePos;
       varying vec2 vUv;
       varying vec3 vNormalView;
 
       void main() {
         vUv = uv;
-        float m = smoothstep(0.0, 1.0, uMorph);
-        vec3 basePos = mix(position, aTargetPos, m);
-        float arcLift = sin(m * 3.14159265) * 1.1;
-        float swirlAngle = m * (1.0 - m) * 1.35;
-        float c = cos(swirlAngle);
-        float s = sin(swirlAngle);
-        vec3 pos = vec3(
-          basePos.x * c - basePos.y * s,
-          basePos.x * s + basePos.y * c,
-          basePos.z + arcLift
-        );
-        vec3 n = normalize(mix(normal, aTargetNormal, m));
-        vNormalView = normalize(normalMatrix * n);
+        float lift = smoothstep(0.0, 1.0, uLift);
+        vec3 pos = mix(aBasePos, position, lift);
+        vNormalView = normalize(normalMatrix * normal);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
       }
     `;
 
-    const coreFragmentShader = /* glsl */ `
+    const conduitFragmentShader = /* glsl */ `
       uniform float uTime;
       uniform float uDrawProgress;
       uniform float uPulse;
@@ -620,18 +858,21 @@ export function FinaleCanvas3D({
 
       void main() {
         if (vUv.x > uDrawProgress) discard;
-        float fresnel = pow(1.0 - abs(vNormalView.z), 1.35);
-        float travel = fract(vUv.x * 1.4 - uTime * 0.92 + uSeed);
-        float soliton = smoothstep(0.18, 0.0, abs(travel - 0.5));
-        float tip = smoothstep(0.16, 0.0, uDrawProgress - vUv.x) * step(uDrawProgress, 0.995);
 
-        vec3 emeraldBase = vec3(0.02, 0.36, 0.25);
-        vec3 emeraldBright = vec3(0.08, 0.78, 0.54);
-        vec3 amberSurge = vec3(0.98, 0.66, 0.12);
+        float fresnel = pow(max(0.0001, 1.0 - min(1.0, abs(vNormalView.z))), 1.6);
+        float topSpec = max(0.0, vNormalView.y * 0.55 + vNormalView.z * 0.45);
+        float travel = fract(vUv.x * 1.15 - uTime * 0.68 + uSeed);
+        float soliton = smoothstep(0.14, 0.0, abs(travel - 0.5));
+        float tip = smoothstep(0.14, 0.0, uDrawProgress - vUv.x) * step(uDrawProgress, 0.995);
 
-        vec3 col = mix(emeraldBase, emeraldBright, 0.38 + fresnel * 0.48);
-        col += emeraldBright * soliton * 0.65;
-        col += amberSurge * (tip * 1.15 + soliton * 0.45 + uPulse * (0.55 + soliton * 0.75));
+        vec3 emeraldDeep = vec3(0.020, 0.345, 0.247);
+        vec3 emeraldMain = vec3(0.031, 0.498, 0.357);
+        vec3 emeraldBright = vec3(0.180, 0.780, 0.560);
+        vec3 amberPulse = vec3(0.960, 0.620, 0.110);
+
+        vec3 col = mix(emeraldDeep, emeraldMain, 0.45 + topSpec * 0.55);
+        col = mix(col, emeraldBright, fresnel * 0.42 + soliton * 0.65);
+        col += amberPulse * (tip * 0.75 + uPulse * (0.28 + soliton * 0.55));
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -639,300 +880,513 @@ export function FinaleCanvas3D({
       }
     `;
 
-    const auraFragmentShader = /* glsl */ `
-      uniform float uTime;
-      uniform float uDrawProgress;
-      uniform float uPulse;
-      uniform float uSeed;
-      varying vec2 vUv;
-      varying vec3 vNormalView;
-
-      void main() {
-        if (vUv.x > uDrawProgress) discard;
-        float centerSoft = pow(abs(vNormalView.z), 1.85);
-        float travel = fract(vUv.x * 1.4 - uTime * 0.92 + uSeed);
-        float soliton = smoothstep(0.22, 0.0, abs(travel - 0.5));
-        vec3 emeraldGlow = vec3(0.08, 0.78, 0.54);
-        vec3 amberGlow = vec3(0.98, 0.64, 0.14);
-        vec3 col = mix(emeraldGlow, amberGlow, soliton * 0.5 + min(1.0, uPulse * 0.6));
-        float alpha = centerSoft * (0.26 + soliton * 0.30 + uPulse * 0.28);
-        gl_FragColor = vec4(col, alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `;
-
-    const tubeAnimEntries: Array<{ mats: THREE.ShaderMaterial[]; rank: number }> = [];
-    const conduitMaterials: THREE.ShaderMaterial[] = [];
-    const mstEdges = edges.filter((e) => mstSet.has(e.id));
-    const maxEdgeRank = Math.max(1, mstEdges.length - 1);
-
-    for (const edge of mstEdges) {
-      const a = node3dMap.get(edge.u);
-      const b = node3dMap.get(edge.v);
-      if (!a || !b) continue;
-
-      const midStart = a.startPos.clone().add(b.startPos).multiplyScalar(0.5);
-      midStart.z += 0.25;
-      const startCurve = new THREE.QuadraticBezierCurve3(a.startPos, midStart, b.startPos);
-
-      // Route every morphed MST Bezier control point outside r = 4.75 so center typography has wide clear aperture.
-      const chordDir = b.targetPos.clone().sub(a.targetPos);
-      const midEnd = a.targetPos.clone().add(b.targetPos).multiplyScalar(0.5);
-      const radial2D = new THREE.Vector2(midEnd.x, midEnd.y);
-      const chordDist = Math.hypot(chordDir.x, chordDir.y);
-      if (radial2D.length() < 2.4) {
-        const perp = new THREE.Vector2(-chordDir.y, chordDir.x);
-        if (perp.lengthSq() < 0.01) perp.set(0, 1);
-        perp.normalize();
-        const sign = (edgeRanks.get(edge.id) ?? 0) % 2 === 0 ? 1 : -1;
-        radial2D.copy(perp).multiplyScalar(6.7 * sign);
-      } else {
-        const pushOut = Math.max(4.78, radial2D.length() * 1.15 + chordDist * 0.34);
-        radial2D.normalize().multiplyScalar(pushOut);
-      }
-      midEnd.set(
-        radial2D.x,
-        radial2D.y,
-        ((edgeRanks.get(edge.id) ?? 0) % 2 === 0 ? 0.72 : -0.72),
-      );
-      const endCurve = new THREE.QuadraticBezierCurve3(a.targetPos, midEnd, b.targetPos);
-
-      const coreGeo = new THREE.TubeGeometry(startCurve, 44, 0.044, 10, false);
-      const coreEndGeo = new THREE.TubeGeometry(endCurve, 44, 0.046, 10, false);
-      coreGeo.setAttribute("aTargetPos", coreEndGeo.attributes.position);
-      coreGeo.setAttribute("aTargetNormal", coreEndGeo.attributes.normal);
-      coreEndGeo.dispose();
-
-      const auraTubeGeo = new THREE.TubeGeometry(startCurve, 36, 0.135, 8, false);
-      const auraEndGeo = new THREE.TubeGeometry(endCurve, 36, 0.14, 8, false);
-      auraTubeGeo.setAttribute("aTargetPos", auraEndGeo.attributes.position);
-      auraTubeGeo.setAttribute("aTargetNormal", auraEndGeo.attributes.normal);
-      auraEndGeo.dispose();
-
-      geometries.push(coreGeo, auraTubeGeo);
-
-      const rank = edgeRanks.get(edge.id) ?? 0;
-      const seedVal = (rank / Math.max(1, maxEdgeRank)) * 3.14159;
-      const initDraw = reduceMotion ? 1.0 : 0.0;
-      const initMorph = reduceMotion ? 1.0 : 0.0;
-
-      const coreMat = new THREE.ShaderMaterial({
-        transparent: false,
-        depthWrite: true,
-        uniforms: {
-          uTime: { value: 0 },
-          uDrawProgress: { value: initDraw },
-          uMorph: { value: initMorph },
-          uPulse: { value: 0.0 },
-          uSeed: { value: seedVal },
-        },
-        vertexShader: tubeVertexShader,
-        fragmentShader: coreFragmentShader,
-      });
-      const auraMat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        uniforms: {
-          uTime: { value: 0 },
-          uDrawProgress: { value: initDraw },
-          uMorph: { value: initMorph },
-          uPulse: { value: 0.0 },
-          uSeed: { value: seedVal },
-        },
-        vertexShader: tubeVertexShader,
-        fragmentShader: auraFragmentShader,
-      });
-      materials.push(coreMat, auraMat);
-      conduitMaterials.push(coreMat, auraMat);
-
-      networkGroup.add(new THREE.Mesh(coreGeo, coreMat));
-      networkGroup.add(new THREE.Mesh(auraTubeGeo, auraMat));
-      tubeAnimEntries.push({ mats: [coreMat, auraMat], rank });
+    interface EdgeConduitEntry {
+      curve: THREE.CatmullRomCurve3;
+      conduitMat: THREE.ShaderMaterial;
+      shadowMat: THREE.MeshBasicMaterial;
+      rank: number;
+      seed: number;
     }
 
-    // 3. Dedicated outer orbital golden/emerald fiber ring rails (emerge as crown forms)
-    const railGroup = new THREE.Group();
-    const railGeoA = new THREE.TorusGeometry(4.62, 0.016, 10, 96);
-    const railGeoB = new THREE.TorusGeometry(4.96, 0.013, 10, 96);
-    geometries.push(railGeoA, railGeoB);
-    const railMatA = new THREE.MeshBasicMaterial({
+    const conduitEntries: EdgeConduitEntry[] = [];
+
+    for (const edge of mstEdges) {
+      const a = boardNodes.get(edge.u);
+      const b = boardNodes.get(edge.v);
+      if (!a || !b) continue;
+
+      const rank = edgeRanks.get(edge.id) ?? 0;
+      const span = a.boardPos.distanceTo(b.boardPos);
+      const peakLift = 0.24 + Math.min(0.42, span * 0.055);
+      const endH = 0.24;
+
+      // Ground floor shadow path directly underneath conduit
+      const floorStart = new THREE.Vector3(a.boardPos.x, 0.015, a.boardPos.z);
+      const floorMid = new THREE.Vector3(
+        (a.boardPos.x + b.boardPos.x) * 0.5,
+        0.015,
+        (a.boardPos.z + b.boardPos.z) * 0.5,
+      );
+      const floorEnd = new THREE.Vector3(b.boardPos.x, 0.015, b.boardPos.z);
+      const floorCurve = new THREE.CatmullRomCurve3([floorStart, floorMid, floorEnd]);
+
+      // Elevated architectural bridge curve between hub pylon sockets
+      const elevStart = new THREE.Vector3(a.boardPos.x, endH, a.boardPos.z);
+      const elevMid = new THREE.Vector3(
+        (a.boardPos.x + b.boardPos.x) * 0.5,
+        endH + peakLift,
+        (a.boardPos.z + b.boardPos.z) * 0.5,
+      );
+      const elevEnd = new THREE.Vector3(b.boardPos.x, endH, b.boardPos.z);
+      const elevCurve = new THREE.CatmullRomCurve3([elevStart, elevMid, elevEnd]);
+
+      const tubeGeo = new THREE.TubeGeometry(elevCurve, 36, 0.036, 10, false);
+      const flatTubeGeo = new THREE.TubeGeometry(floorCurve, 36, 0.034, 10, false);
+      tubeGeo.setAttribute("aBasePos", flatTubeGeo.attributes.position);
+      flatTubeGeo.dispose();
+
+      // Floor trench shadow ribbon
+      const shadowGeo = new THREE.TubeGeometry(floorCurve, 24, 0.052, 6, false);
+      shadowGeo.scale(1, 0.08, 1);
+      geometries.push(tubeGeo, shadowGeo);
+
+      const seedVal = (rank / Math.max(1, maxEdgeRank)) * 2.5;
+      const conduitMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uDrawProgress: { value: reduceMotion ? 1.0 : 0.0 },
+          uLift: { value: reduceMotion ? 1.0 : 0.0 },
+          uPulse: { value: 0.0 },
+          uSeed: { value: seedVal },
+        },
+        vertexShader: conduitVertexShader,
+        fragmentShader: conduitFragmentShader,
+      });
+
+      const shadowMat = new THREE.MeshBasicMaterial({
+        color: 0x087f5b,
+        transparent: true,
+        opacity: reduceMotion ? 0.16 : 0.0,
+        depthWrite: false,
+      });
+      materials.push(conduitMat, shadowMat);
+
+      const tubeMesh = new THREE.Mesh(tubeGeo, conduitMat);
+      tubeMesh.frustumCulled = false;
+      const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+      shadowMesh.position.y = 0.012;
+      boardGroup.add(shadowMesh, tubeMesh);
+
+      conduitEntries.push({
+        curve: elevCurve,
+        conduitMat,
+        shadowMat,
+        rank,
+        seed: seedVal,
+      });
+    }
+
+    // 4. Traveling Optical Signal Packets along the Elevated MST Bridges (InstancedMesh)
+    const PACKETS_PER_EDGE = 2;
+    const totalPackets = conduitEntries.length * PACKETS_PER_EDGE;
+    let packetInstanced: THREE.InstancedMesh | null = null;
+    if (totalPackets > 0) {
+      const packetGeo = new THREE.SphereGeometry(0.072, 12, 10);
+      const packetMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      geometries.push(packetGeo);
+      materials.push(packetMat);
+
+      packetInstanced = new THREE.InstancedMesh(packetGeo, packetMat, totalPackets);
+      packetInstanced.frustumCulled = false;
+      const amberCol = new THREE.Color(0xc76a08);
+      const emeraldCol = new THREE.Color(0x10b981);
+      for (let i = 0; i < totalPackets; i++) {
+        packetInstanced.setColorAt(i, i % 2 === 0 ? amberCol : emeraldCol);
+      }
+      if (packetInstanced.instanceColor) {
+        packetInstanced.instanceColor.needsUpdate = true;
+      }
+      boardGroup.add(packetInstanced);
+    }
+
+    // 5. Machined Architectural Hub Pylons on the Drafting Board
+    const shadowDiscGeo = new THREE.PlaneGeometry(0.68, 0.68);
+    shadowDiscGeo.rotateX(-Math.PI * 0.5);
+    const bodyGeo = new THREE.CylinderGeometry(0.11, 0.135, 1.0, 20);
+    bodyGeo.translate(0, 0.5, 0);
+    const capGeo = new THREE.CylinderGeometry(0.125, 0.125, 0.055, 20);
+    const beaconGeo = new THREE.SphereGeometry(0.072, 16, 12);
+    const collarGeo = new THREE.TorusGeometry(0.20, 0.014, 10, 32);
+    collarGeo.rotateX(Math.PI * 0.5);
+    geometries.push(shadowDiscGeo, bodyGeo, capGeo, beaconGeo, collarGeo);
+
+    const pylonShadowMat = new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    const ivoryBodyMat = new THREE.MeshStandardMaterial({
+      color: 0xf5f2ea,
+      roughness: 0.42,
+      metalness: 0.08,
+    });
+    const carbonBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x181a18,
+      roughness: 0.36,
+      metalness: 0.22,
+    });
+    const emeraldCapMat = new THREE.MeshStandardMaterial({
+      color: 0x087f5b,
+      roughness: 0.28,
+      metalness: 0.15,
+    });
+    const amberCapMat = new THREE.MeshStandardMaterial({
+      color: 0xc76a08,
+      roughness: 0.25,
+      metalness: 0.18,
+    });
+    const emeraldBeaconMat = new THREE.MeshStandardMaterial({
       color: 0x34d399,
-      transparent: true,
-      opacity: reduceMotion ? 0.28 : 0.0,
+      emissive: 0x087f5b,
+      emissiveIntensity: 0.45,
+      roughness: 0.2,
     });
-    const railMatB = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
-      transparent: true,
-      opacity: reduceMotion ? 0.22 : 0.0,
+    const amberBeaconMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xc76a08,
+      emissiveIntensity: 0.65,
+      roughness: 0.2,
     });
-    materials.push(railMatA, railMatB);
-    const railA = new THREE.Mesh(railGeoA, railMatA);
-    const railB = new THREE.Mesh(railGeoB, railMatB);
-    railA.rotation.set(0.35, -0.25, 0);
-    railB.rotation.set(-0.42, 0.3, 0);
-    railGroup.add(railA);
-    railGroup.add(railB);
-    scene.add(railGroup);
+    const startCollarMat = new THREE.MeshBasicMaterial({
+      color: 0xc76a08,
+      transparent: true,
+      opacity: 0.85,
+    });
+    materials.push(
+      pylonShadowMat,
+      ivoryBodyMat,
+      carbonBodyMat,
+      emeraldCapMat,
+      amberCapMat,
+      emeraldBeaconMat,
+      amberBeaconMat,
+      startCollarMat,
+    );
 
-    // 4. 3D Optical Hub Beacons morphing in lockstep with tube vertices inside networkGroup
-    const hubCoreGeo = new THREE.SphereGeometry(0.155, 22, 16);
-    const hubRingGeo = new THREE.TorusGeometry(0.28, 0.026, 12, 32);
-    geometries.push(hubCoreGeo, hubRingGeo);
-
-    const hubMeshes: Array<{
+    const pylonEntries: Array<{
       group: THREE.Group;
-      ring: THREE.Mesh;
-      halo: THREE.Sprite;
-      startPos: THREE.Vector3;
-      targetPos: THREE.Vector3;
+      body: THREE.Mesh;
+      cap: THREE.Mesh;
+      beacon: THREE.Mesh;
+      collar: THREE.Mesh | null;
+      baseHeight: number;
       rank: number;
       isStart: boolean;
     }> = [];
 
-    for (const item of node3dMap.values()) {
-      const isStart = algorithm === "prims" && item.node.id === startNodeId;
-      const hubGroup = new THREE.Group();
-      hubGroup.position.copy(reduceMotion ? item.targetPos : item.startPos);
+    for (const item of boardNodes.values()) {
+      const group = new THREE.Group();
+      group.position.set(item.boardPos.x, 0, item.boardPos.z);
 
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: isStart ? 0xfef3c7 : 0xd1fae5,
-        emissive: isStart ? 0xf59e0b : 0x10b981,
-        emissiveIntensity: isStart ? 1.15 : 0.85,
-        roughness: 0.22,
-        metalness: 0.25,
-      });
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: isStart ? 0xfbbf24 : 0x34d399,
-      });
-      const haloMat = new THREE.SpriteMaterial({
-        map: glowTexture,
-        color: isStart ? 0xf59e0b : 0x34d399,
-        transparent: true,
-        opacity: isStart ? 0.82 : 0.60,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      materials.push(coreMat, ringMat, haloMat);
+      const disc = new THREE.Mesh(shadowDiscGeo, pylonShadowMat);
+      disc.position.y = 0.011;
+      group.add(disc);
 
-      const core = new THREE.Mesh(hubCoreGeo, coreMat);
-      const ring = new THREE.Mesh(hubRingGeo, ringMat);
-      const halo = new THREE.Sprite(haloMat);
-      halo.scale.set(isStart ? 1.45 : 1.05, isStart ? 1.45 : 1.05, 1);
+      const baseHeight = item.isStart ? 0.46 : 0.28 + (item.orderRank % 3) * 0.04;
+      const body = new THREE.Mesh(bodyGeo, item.isStart ? carbonBodyMat : ivoryBodyMat);
+      const cap = new THREE.Mesh(capGeo, item.isStart ? amberCapMat : emeraldCapMat);
+      const beacon = new THREE.Mesh(beaconGeo, item.isStart ? amberBeaconMat : emeraldBeaconMat);
 
-      hubGroup.add(halo);
-      hubGroup.add(core);
-      hubGroup.add(ring);
-      networkGroup.add(hubGroup);
-      hubMeshes.push({
-        group: hubGroup,
-        ring,
-        halo,
-        startPos: item.startPos,
-        targetPos: item.targetPos,
+      let collar: THREE.Mesh | null = null;
+      if (item.isStart) {
+        collar = new THREE.Mesh(collarGeo, startCollarMat);
+        collar.position.y = 0.025;
+        group.add(collar);
+      }
+
+      group.add(body, cap, beacon);
+      boardGroup.add(group);
+
+      pylonEntries.push({
+        group,
+        body,
+        cap,
+        beacon,
+        collar,
+        baseHeight,
         rank: item.orderRank,
-        isStart,
+        isStart: item.isStart,
       });
     }
 
     renderer.compile(scene, camera);
 
-    // 5. Autonomous 3-Stage Motion Choreography driven by GSAP
+    // 6. Synchronized Isometric Tilt, Mesh Pruning, Pylon Extrusion & Pause-Safe Timekeeper
     let active3dTl: gsap.core.Timeline | null = null;
-    const morphDriver = { value: reduceMotion ? 1.0 : 0.0 };
+    const tiltDriver = { value: reduceMotion ? 1.0 : 0.0 };
+    const liftDriver = { value: reduceMotion ? 1.0 : 0.0 };
+    const distScaleDriver = { value: reduceMotion ? 1.0 : 1.0 };
     const pulseObj = { value: 0.0 };
+    const waveObj = { progress: 0.0, strength: 0.0 };
+    const targetPoseRef = { ...camPose };
 
-    const syncMorphToScene = (rawVal: number) => {
-      const m = rawVal * rawVal * (3 - 2 * rawVal);
-      sparkMat.uniforms.uMorph.value = rawVal;
-      for (const mat of conduitMaterials) {
-        mat.uniforms.uMorph.value = rawVal;
+    let sceneElapsed = reduceMotion ? 2.6 : 0;
+
+    const _ptPacket = new THREE.Vector3();
+    const _packetDummy = new THREE.Object3D();
+
+    const syncLiftToGeometry = (rawLift: number) => {
+      const l = rawLift * rawLift * (3 - 2 * rawLift);
+      for (const entry of conduitEntries) {
+        entry.conduitMat.uniforms.uLift.value = l;
       }
-      for (const h of hubMeshes) {
-        h.group.position.lerpVectors(h.startPos, h.targetPos, m);
+      for (const p of pylonEntries) {
+        const h = Math.max(0.03, p.baseHeight * l);
+        p.body.scale.set(1, h, 1);
+        p.cap.position.y = h + 0.025;
+        p.beacon.position.y = h + 0.085;
       }
-      networkGroup.rotation.x = -0.14 * m;
-      networkGroup.rotation.y = 0.12 * m;
     };
 
-    const run3dEntrance = () => {
-      active3dTl?.kill();
-      if (reduceMotion) {
-        unusedLineMat.opacity = 0.0;
-        morphDriver.value = 1.0;
-        syncMorphToScene(1.0);
-        for (const t of tubeAnimEntries) {
-          for (const m of t.mats) m.uniforms.uDrawProgress.value = 1.0;
-        }
-        railMatA.opacity = 0.28;
-        railMatB.opacity = 0.22;
-        renderer.render(scene, camera);
-        return;
+    const syncSceneState = (elapsed: number, pointerSmoothed: { x: number; y: number }) => {
+      for (const entry of conduitEntries) {
+        entry.conduitMat.uniforms.uTime.value = elapsed;
       }
 
-      unusedLineMat.opacity = 0.28;
-      morphDriver.value = 0.0;
-      syncMorphToScene(0.0);
-      railMatA.opacity = 0.0;
-      railMatB.opacity = 0.0;
-      for (const t of tubeAnimEntries) {
-        for (const m of t.mats) m.uniforms.uDrawProgress.value = 0.0;
-      }
+      const t = tiltDriver.value;
+      const tSmooth = t * t * (3 - 2 * t);
+      const liftVal = liftDriver.value;
+      const liftSmooth = liftVal * liftVal * (3 - 2 * liftVal);
 
-      const tl = gsap.timeline();
-      active3dTl = tl;
+      // Smoothly interpolate camera from overhead 2D top-down to architectural isometric relief
+      const overheadY = targetPoseRef.overheadDist;
+      const isoElevAngle = 0.72; // ~41 deg architectural pitch above horizon
+      const isoYawAngle = 0.24 + Math.sin(elapsed * 0.22) * 0.055 + pointerSmoothed.x * 0.09;
+      const horizDist = Math.cos(isoElevAngle) * targetPoseRef.isoDist * distScaleDriver.value;
+      const isoY = Math.sin(isoElevAngle) * targetPoseRef.isoDist * distScaleDriver.value;
+      const isoX = Math.sin(isoYawAngle) * horizDist;
+      const isoZ = Math.cos(isoYawAngle) * horizDist;
 
-      // Act I (0.0s -> 0.65s): MST cables blaze rapidly across original flat grid topology
-      for (const t of tubeAnimEntries) {
-        const delay = 0.05 + (t.rank / Math.max(1, maxEdgeRank)) * 0.42;
-        const drawTargets = t.mats.map((m) => m.uniforms.uDrawProgress);
-        tl.to(drawTargets, { value: 1.0, duration: 0.42, ease: "power2.out" }, delay);
-      }
-
-      // Unused mesh fades out while particles lift into vortex
-      tl.to(unusedLineMat, { opacity: 0.0, duration: 0.55, ease: "power2.in" }, 0.35);
-
-      // Act II (0.45s -> 1.75s): Entire topology lifts and braids seamlessly into the 3D Optical Crown
-      tl.to(
-        morphDriver,
-        {
-          value: 1.0,
-          duration: 1.32,
-          ease: "power3.inOut",
-          onUpdate: () => syncMorphToScene(morphDriver.value),
-        },
-        0.45,
+      camera.position.set(
+        THREE.MathUtils.lerp(0, isoX, tSmooth),
+        THREE.MathUtils.lerp(overheadY, isoY - pointerSmoothed.y * 0.55, tSmooth),
+        THREE.MathUtils.lerp(0.02, isoZ, tSmooth),
       );
 
-      tl.to(railMatA, { opacity: 0.30, duration: 0.85, ease: "power2.out" }, 1.05);
-      tl.to(railMatB, { opacity: 0.22, duration: 0.85, ease: "power2.out" }, 1.15);
+      const targetZ = THREE.MathUtils.lerp(0, targetPoseRef.lookAtZ, tSmooth);
+      const targetY = THREE.MathUtils.lerp(0, targetPoseRef.lookAtY, tSmooth);
+      camera.lookAt(0, targetY, targetZ);
+
+      for (const p of pylonEntries) {
+        if (p.collar) {
+          const collarScale = 1 + Math.sin(elapsed * 2.2) * 0.06 + pulseObj.value * 0.22;
+          p.collar.scale.setScalar(collarScale);
+        }
+        const bob = Math.sin(elapsed * 1.8 + p.rank * 0.7) * 0.012 * liftSmooth;
+        const h = Math.max(0.03, p.baseHeight * liftSmooth);
+        p.beacon.position.y = h + 0.085 + bob;
+      }
+
+      if (packetInstanced) {
+        let idx = 0;
+        for (const entry of conduitEntries) {
+          const drawP = entry.conduitMat.uniforms.uDrawProgress.value as number;
+          for (let k = 0; k < PACKETS_PER_EDGE; k++) {
+            if (drawP < 0.45) {
+              _packetDummy.scale.setScalar(0.0001);
+              _packetDummy.position.set(0, -10, 0);
+            } else {
+              const dir = k === 0 ? 1 : -1;
+              const rawT = (elapsed * (k === 0 ? 0.36 : 0.26) * dir + entry.seed * 0.22 + k * 0.5) % 1;
+              const u = rawT < 0 ? rawT + 1 : rawT;
+              entry.curve.getPoint(u, _ptPacket);
+              // Blend Y cleanly with current lift factor so packets track the bridge as it rises
+              _packetDummy.position.set(
+                _ptPacket.x,
+                THREE.MathUtils.lerp(0.02, _ptPacket.y, liftSmooth),
+                _ptPacket.z,
+              );
+              const sc = (0.72 + pulseObj.value * 0.34) * Math.min(1, (drawP - 0.45) * 2.5);
+              _packetDummy.scale.setScalar(sc);
+            }
+            _packetDummy.updateMatrix();
+            packetInstanced.setMatrixAt(idx++, _packetDummy.matrix);
+          }
+        }
+        packetInstanced.instanceMatrix.needsUpdate = true;
+      }
     };
 
-    const triggerPulse = (intensity = 1.7) => {
+    const pointerTarget = { x: 0, y: 0 };
+    const pointerSmoothed = { x: 0, y: 0 };
+
+    const triggerPulse = (intensity = 1.45) => {
       if (reduceMotion) return;
       gsap.fromTo(
         pulseObj,
         { value: intensity },
         {
           value: 0,
-          duration: 1.4,
+          duration: 1.3,
           ease: "power3.out",
           overwrite: "auto",
           onUpdate: () => {
-            auraBackdropMat.uniforms.uPulse.value = pulseObj.value;
-            sparkMat.uniforms.uPulse.value = pulseObj.value;
-            for (const entry of tubeAnimEntries) {
-              for (const m of entry.mats) {
-                m.uniforms.uPulse.value = pulseObj.value;
-              }
+            slabTopMat.uniforms.uPulse.value = pulseObj.value;
+            for (const entry of conduitEntries) {
+              entry.conduitMat.uniforms.uPulse.value = pulseObj.value;
+            }
+            if (pausedRef.current && !reduceMotion) {
+              syncSceneState(sceneElapsed, pointerSmoothed);
+              renderer.render(scene, camera);
+            }
+          },
+        },
+      );
+      gsap.fromTo(
+        waveObj,
+        { progress: 0.02, strength: 1.0 },
+        {
+          progress: 1.25,
+          strength: 0.0,
+          duration: 1.4,
+          ease: "power2.out",
+          overwrite: "auto",
+          onUpdate: () => {
+            slabTopMat.uniforms.uWaveProgress.value = waveObj.progress;
+            slabTopMat.uniforms.uWaveStrength.value = waveObj.strength;
+            if (pausedRef.current && !reduceMotion) {
+              syncSceneState(sceneElapsed, pointerSmoothed);
+              renderer.render(scene, camera);
             }
           },
         },
       );
     };
 
-    sceneDriversRef.current = { replay: run3dEntrance, triggerPulse };
+    const run3dEntrance = () => {
+      active3dTl?.kill();
+      if (reduceMotion) {
+        tiltDriver.value = 1.0;
+        liftDriver.value = 1.0;
+        syncLiftToGeometry(1.0);
+        for (const u of unusedEntries) {
+          u.line.visible = false;
+          u.mat.opacity = 0;
+        }
+        for (const entry of conduitEntries) {
+          entry.conduitMat.uniforms.uDrawProgress.value = 1.0;
+          entry.shadowMat.opacity = 0.16;
+        }
+        syncSceneState(sceneElapsed, pointerSmoothed);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      sceneElapsed = 0;
+      tiltDriver.value = 0.0;
+      liftDriver.value = 0.02;
+      syncLiftToGeometry(0.02);
+
+      for (const u of unusedEntries) {
+        u.line.visible = true;
+        u.mat.opacity = 0.42;
+      }
+      for (const entry of conduitEntries) {
+        entry.conduitMat.uniforms.uDrawProgress.value = 0.0;
+        entry.shadowMat.opacity = 0.0;
+      }
+
+      const tl = gsap.timeline();
+      active3dTl = tl;
+
+      // Act 1: Draw MST conduits along the board in exact algorithmic wave order
+      for (const entry of conduitEntries) {
+        const delay = 0.06 + (entry.rank / Math.max(1, maxEdgeRank)) * 0.44;
+        tl.to(entry.conduitMat.uniforms.uDrawProgress, { value: 1.0, duration: 0.42, ease: "power2.out" }, delay);
+        tl.to(entry.shadowMat, { opacity: 0.16, duration: 0.42, ease: "power2.out" }, delay + 0.05);
+      }
+
+      // Act 2: Prune rejected candidate edges cleanly while tilting into isometric 3D relief
+      for (const u of unusedEntries) {
+        tl.to(
+          u.mat,
+          {
+            opacity: 0,
+            duration: 0.55,
+            ease: "power2.inOut",
+            onComplete: () => {
+              u.line.visible = false;
+            },
+          },
+          u.delay,
+        );
+      }
+
+      tl.to(tiltDriver, { value: 1.0, duration: 1.28, ease: "power3.inOut" }, 0.14);
+      tl.to(
+        liftDriver,
+        {
+          value: 1.0,
+          duration: 1.05,
+          ease: "power3.out",
+          onUpdate: () => syncLiftToGeometry(liftDriver.value),
+        },
+        0.34,
+      );
+
+      tl.call(() => triggerPulse(1.05), [], 1.15);
+    };
+
+    const canTrackPointer =
+      !reduceMotion &&
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!canTrackPointer || pausedRef.current) return;
+      const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      pointerTarget.x = Math.max(-1, Math.min(1, nx));
+      pointerTarget.y = Math.max(-1, Math.min(1, ny));
+    };
+    const onPointerLeave = () => {
+      pointerTarget.x = 0;
+      pointerTarget.y = 0;
+    };
+    if (canTrackPointer) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("pointerleave", onPointerLeave);
+    }
+
+    const timer = new THREE.Timer();
+    timer.connect(document);
+
+    const updateFrame = () => {
+      timer.update();
+      const dt = Math.min(0.05, Math.max(0, timer.getDelta()));
+      sceneElapsed += dt;
+
+      pointerSmoothed.x = THREE.MathUtils.damp(pointerSmoothed.x, pointerTarget.x, 4.2, dt);
+      pointerSmoothed.y = THREE.MathUtils.damp(pointerSmoothed.y, pointerTarget.y, 4.2, dt);
+
+      syncSceneState(sceneElapsed, pointerSmoothed);
+      renderer.render(scene, camera);
+    };
+
+    const syncLoopState = () => {
+      if (reduceMotion || pausedRef.current || document.hidden) {
+        renderer.setAnimationLoop(null);
+      } else {
+        timer.reset();
+        renderer.setAnimationLoop(updateFrame);
+      }
+    };
+
+    sceneDriversRef.current = {
+      replay: () => {
+        pausedRef.current = false;
+        timer.reset();
+        run3dEntrance();
+        syncLoopState();
+      },
+      triggerPulse: (intensity?: number) => {
+        triggerPulse(intensity);
+      },
+      setPaused: (nextPaused: boolean) => {
+        if (pausedRef.current === nextPaused) return;
+        pausedRef.current = nextPaused;
+        if (active3dTl) {
+          if (nextPaused) {
+            active3dTl.pause();
+          } else {
+            active3dTl.resume();
+          }
+        }
+        syncLoopState();
+      },
+    };
+
     run3dEntrance();
 
     let fallbackCleanup: (() => void) | null = null;
@@ -947,6 +1401,7 @@ export function FinaleCanvas3D({
         algorithm,
         startNodeId,
         reduceMotion,
+        pausedRef.current,
       );
       sceneDriversRef.current = fallback;
       fallbackCleanup = fallback.cleanup;
@@ -956,55 +1411,39 @@ export function FinaleCanvas3D({
     const onResize = () => {
       const nw = Math.max(container.clientWidth, window.innerWidth, 320);
       const nh = Math.max(container.clientHeight, window.innerHeight, 320);
-      camera.aspect = nw / nh;
+      const nextAspect = nw / nh;
+      const nextPose = computeBoardCameraPose(nextAspect);
+      targetPoseRef.overheadDist = nextPose.overheadDist;
+      targetPoseRef.isoDist = nextPose.isoDist;
+      targetPoseRef.lookAtZ = nextPose.lookAtZ;
+      targetPoseRef.lookAtY = nextPose.lookAtY;
+      camera.aspect = nextAspect;
       camera.updateProjectionMatrix();
-      renderer.setSize(nw, nh);
-      if (reduceMotion) {
+      renderer.setSize(nw, nh, false);
+      if (reduceMotion || pausedRef.current) {
+        syncSceneState(sceneElapsed, pointerSmoothed);
         renderer.render(scene, camera);
       }
     };
     window.addEventListener("resize", onResize);
 
-    const timer = new THREE.Timer();
-    timer.connect(document);
+    const onVisibilityChange = () => {
+      if (active3dTl && !pausedRef.current) {
+        if (document.hidden) {
+          active3dTl.pause();
+        } else {
+          active3dTl.resume();
+        }
+      }
+      syncLoopState();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     if (reduceMotion) {
+      syncSceneState(sceneElapsed, pointerSmoothed);
       renderer.render(scene, camera);
     } else {
-      const animate = () => {
-        timer.update();
-        const elapsed = timer.getElapsed();
-
-        auraBackdropMat.uniforms.uTime.value = elapsed;
-        sparkMat.uniforms.uTime.value = elapsed;
-        for (const mat of conduitMaterials) {
-          mat.uniforms.uTime.value = elapsed;
-        }
-
-        // Autonomous continuous crown orbital motion keeping XY center zone unobstructed
-        const morphSettled = morphDriver.value;
-        networkGroup.rotation.z = elapsed * 0.14 * morphSettled;
-        networkGroup.rotation.y = 0.12 * morphSettled + Math.sin(elapsed * 0.35) * 0.1 * morphSettled;
-
-        railA.rotation.z = -elapsed * 0.18;
-        railB.rotation.z = elapsed * 0.12;
-        railB.rotation.x = -0.22 + Math.sin(elapsed * 0.28) * 0.06;
-
-        camera.position.z = 13.5 + Math.sin(elapsed * 0.32) * 0.28;
-        camera.lookAt(0, 0, 0);
-
-        for (const h of hubMeshes) {
-          h.ring.rotation.z = elapsed * (h.isStart ? 0.95 : 0.45);
-          const ringScale = 1 + Math.sin(elapsed * 2.2 + h.rank) * 0.05 + pulseObj.value * 0.14;
-          h.ring.scale.setScalar(ringScale);
-          const baseHalo = h.isStart ? 1.45 : 1.05;
-          h.halo.scale.setScalar(baseHalo + pulseObj.value * 0.35);
-        }
-
-        renderer.render(scene, camera);
-      };
-
-      renderer.setAnimationLoop(animate);
+      syncLoopState();
     }
 
     return () => {
@@ -1013,7 +1452,13 @@ export function FinaleCanvas3D({
       sceneDriversRef.current = null;
       active3dTl?.kill();
       gsap.killTweensOf(pulseObj);
+      gsap.killTweensOf(waveObj);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (canTrackPointer) {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerleave", onPointerLeave);
+      }
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       fallbackCleanup?.();
 
@@ -1021,9 +1466,13 @@ export function FinaleCanvas3D({
       for (const mat of materials) mat.dispose();
       for (const tex of textures) tex.dispose();
       renderer.dispose();
-      container.innerHTML = "";
+      container.replaceChildren();
     };
   }, [nodes, edges, mstEdgeIds, algorithm, startNodeId, reduceMotion]);
+
+  useEffect(() => {
+    sceneDriversRef.current?.setPaused(paused);
+  }, [paused]);
 
   useEffect(() => {
     if (replayNonce > 0) {
@@ -1033,9 +1482,20 @@ export function FinaleCanvas3D({
 
   useEffect(() => {
     if (pulseNonce > 0) {
-      sceneDriversRef.current?.triggerPulse(1.85);
+      sceneDriversRef.current?.triggerPulse(1.45);
     }
   }, [pulseNonce]);
 
-  return <div ref={containerRef} className="finale-canvas-host" aria-hidden="true" />;
+  return (
+    <div
+      ref={containerRef}
+      className="finale-canvas-host"
+      aria-hidden="true"
+      onClick={() => {
+        if (reduceMotion) return;
+        sceneDriversRef.current?.triggerPulse(1.35);
+        onCanvasPulse?.();
+      }}
+    />
+  );
 }

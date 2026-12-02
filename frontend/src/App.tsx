@@ -8,7 +8,16 @@ import { TopBar } from "./components/TopBar";
 import { prefersReducedMotion } from "./lib/gsapSetup";
 import { useRemoteHost } from "./lib/useRemoteHost";
 
-const FinaleOverlay = lazy(() => import("./components/FinaleOverlay"));
+let finaleChunkReady = false;
+const loadFinaleOverlay = () =>
+  import("./components/FinaleOverlay").then((mod) => {
+    finaleChunkReady = true;
+    return mod;
+  });
+const preloadFinaleOverlay = () => {
+  void loadFinaleOverlay();
+};
+const FinaleOverlay = lazy(loadFinaleOverlay);
 import {
   AlgorithmId,
   CanvasMode,
@@ -116,6 +125,7 @@ export function App() {
   const [traceVersion, setTraceVersion] = useState<number>(0);
   const [isRemoteOpen, setIsRemoteOpen] = useState<boolean>(false);
   const [isFinaleOpen, setIsFinaleOpen] = useState<boolean>(false);
+  const [isFinaleMounted, setIsFinaleMounted] = useState<boolean>(false);
   const [finaleReplayNonce, setFinaleReplayNonce] = useState<number>(0);
   const [finalePulseNonce, setFinalePulseNonce] = useState<number>(0);
 
@@ -130,6 +140,21 @@ export function App() {
 
   const registerFlipCapture = useCallback((fn: (() => void) | null) => {
     captureInspectorFlipRef.current = fn;
+  }, []);
+
+  // Preload FinaleOverlay + Three.js bundle when browser is idle so End Demo opens instantaneously
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("requestIdleCallback" in window) {
+      const idleId = window.requestIdleCallback(() => {
+        void loadFinaleOverlay();
+      }, { timeout: 2500 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timerId = globalThis.setTimeout(() => {
+      void loadFinaleOverlay();
+    }, 1200);
+    return () => globalThis.clearTimeout(timerId);
   }, []);
 
   // Load presets on initial mount and restore the user's last selected preset
@@ -183,7 +208,10 @@ export function App() {
   useEffect(() => {
     const activeNodes = nodesRef.current;
     const activeEdges = edgesRef.current;
-    if (activeNodes.length === 0) return;
+    if (activeNodes.length === 0) {
+      setTrace(null);
+      return;
+    }
 
     const validStart = activeNodes.some((n) => n.id === startNodeId)
       ? startNodeId
@@ -332,9 +360,9 @@ export function App() {
   // Keyboard shortcuts for Space (play/pause) & Left/Right arrows outside form fields
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement | null;
+      const target = e.target;
       if (
-        target &&
+        target instanceof Element &&
         (target.tagName === "INPUT" ||
           target.tagName === "SELECT" ||
           target.tagName === "TEXTAREA" ||
@@ -345,7 +373,7 @@ export function App() {
         return;
       }
       if (e.key === " ") {
-        if (target && (target.tagName === "BUTTON" || target.getAttribute("role") === "button")) {
+        if (target instanceof Element && (target.tagName === "BUTTON" || target.getAttribute("role") === "button")) {
           return;
         }
         e.preventDefault();
@@ -477,7 +505,19 @@ export function App() {
   const handleOpenFinale = useCallback(() => {
     setIsPlaying(false);
     setIsRemoteOpen(false);
+    setIsFinaleMounted(true);
     setIsFinaleOpen(true);
+  }, []);
+
+  const handleCloseFinale = useCallback(() => {
+    if (!finaleChunkReady) {
+      setIsFinaleMounted(false);
+    }
+    setIsFinaleOpen(false);
+  }, []);
+
+  const handleFinaleExited = useCallback(() => {
+    setIsFinaleMounted(false);
   }, []);
 
   const handleRemoteCommand = useCallback(
@@ -657,9 +697,11 @@ export function App() {
           handleOpenFinale();
           break;
         case "close_finale":
-          setIsFinaleOpen(false);
+          handleCloseFinale();
           break;
         case "replay_finale":
+          setIsFinaleMounted(true);
+          setIsFinaleOpen(true);
           setFinaleReplayNonce((prev) => prev + 1);
           break;
         case "pulse_finale":
@@ -670,6 +712,7 @@ export function App() {
     [
       algorithm,
       clampedStepIdx,
+      handleCloseFinale,
       handleDeleteEdge,
       handleDeleteNode,
       handleOpenFinale,
@@ -741,6 +784,7 @@ export function App() {
           setIsRemoteOpen(true);
           void remoteHost.refreshInfo();
         }}
+        onPreloadFinale={preloadFinaleOverlay}
         onOpenFinale={handleOpenFinale}
       />
 
@@ -834,17 +878,25 @@ export function App() {
         />
       </div>
 
-      <Suspense fallback={null}>
-        {isFinaleOpen ? (
+      <Suspense fallback={isFinaleMounted ? <div className="finale-suspense-veil" aria-hidden="true" /> : null}>
+        {isFinaleMounted ? (
           <FinaleOverlay
+            open={isFinaleOpen}
             nodes={nodes}
             edges={edges}
             mstEdgeIds={trace?.mstEdgeIds ?? []}
             algorithm={displayedAlgorithm}
             startNodeId={startNodeId}
+            originalWeight={trace?.originalWeight ?? edges.reduce((acc, edge) => acc + edge.weight, 0)}
+            mstWeight={trace?.mstWeight ?? 0}
+            savingsPct={trace?.savingsPct ?? 0}
+            isConnected={trace?.isConnected ?? true}
+            componentCount={trace?.componentCount ?? 1}
+            presetName={activePreset?.name ?? "Custom Grid"}
             externalReplayNonce={finaleReplayNonce}
             externalPulseNonce={finalePulseNonce}
-            onClose={() => setIsFinaleOpen(false)}
+            onRequestClose={handleCloseFinale}
+            onExited={handleFinaleExited}
           />
         ) : null}
       </Suspense>

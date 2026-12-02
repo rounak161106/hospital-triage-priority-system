@@ -126,6 +126,24 @@ export function supportsTopLayerExit(): boolean {
   return Boolean(window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay());
 }
 
+export async function waitForElementExitAnimations(
+  element: Element | null,
+  timeoutMs = 520,
+): Promise<void> {
+  if (!element || prefersReducedMotion() || typeof element.getAnimations !== "function") {
+    return;
+  }
+  if (typeof window !== "undefined") {
+    void window.getComputedStyle(element).opacity;
+  }
+  const animations = element.getAnimations({ subtree: true });
+  if (animations.length === 0) return;
+  await Promise.race([
+    Promise.allSettled(animations.map((anim) => anim.finished)),
+    new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs)),
+  ]);
+}
+
 export async function closeDialogWithTransition(dialog: HTMLDialogElement | null): Promise<void> {
   if (!dialog || !dialog.open) return;
 
@@ -137,7 +155,7 @@ export async function closeDialogWithTransition(dialog: HTMLDialogElement | null
     if (animations.length > 0) {
       await Promise.race([
         Promise.allSettled(animations.map((anim) => anim.finished)),
-        new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 460)),
       ]);
     }
     if (!dialog.hasAttribute("data-closing")) return;

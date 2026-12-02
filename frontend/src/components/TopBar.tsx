@@ -16,6 +16,7 @@ interface TopBarProps {
   showRemoteButton?: boolean;
   remoteCount?: number;
   onOpenRemoteDialog?: () => void;
+  onPreloadFinale?: () => void;
   onOpenFinale?: () => void;
 }
 
@@ -31,6 +32,7 @@ export function TopBar({
   showRemoteButton = false,
   remoteCount = 0,
   onOpenRemoteDialog,
+  onPreloadFinale,
   onOpenFinale,
 }: TopBarProps) {
   const switchRef = useRef<HTMLDivElement>(null);
@@ -173,7 +175,9 @@ export function TopBar({
             type="button"
             className="finale-trigger-btn"
             onClick={onOpenFinale}
-            aria-label="End demonstration and launch 3D Thank You Finale"
+            onMouseEnter={onPreloadFinale}
+            onFocus={onPreloadFinale}
+            aria-label="End Demo — Launch Thank You Finale"
           >
             <FinaleIcon />
             <span>End Demo</span>
